@@ -1,6 +1,6 @@
 # VS-Code-Brand-Asset-Generator
 
-Generate image assets for blogs, YouTube thumbnails, newsletters, etc.
+Generate image assets for VS Code blogs, YouTube thumbnails, newsletters, etc.
 
 
 ## Prompt
