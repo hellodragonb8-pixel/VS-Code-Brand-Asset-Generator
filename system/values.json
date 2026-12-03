@@ -1,0 +1,266 @@
+{
+  "brand": "VS Code",
+  "note": "Brand values shared by every format. Change a value here and every template updates. Sizes and positions live in each format file, because they depend on the canvas size.",
+  "fonts": {
+    "headline": {
+      "name": "SF Pro Display Semibold",
+      "weight": 600,
+      "local": [
+        "SF Pro Display Semibold",
+        "SFProDisplay-Semibold"
+      ],
+      "useAppleSystemFont": true,
+      "fallback": {
+        "name": "Inter Display SemiBold",
+        "file": "assets/fonts/InterDisplay-SemiBold.woff",
+        "sizeAdjust": 0.971
+      }
+    },
+    "wordmark": {
+      "name": "SF Pro Display Bold",
+      "weight": 700,
+      "local": [
+        "SF Pro Display Bold",
+        "SFProDisplay-Bold"
+      ],
+      "useAppleSystemFont": true,
+      "fallback": {
+        "name": "Inter Display Bold",
+        "file": "assets/fonts/InterDisplay-Bold.woff",
+        "sizeAdjust": 0.955
+      }
+    }
+  },
+  "wordmark": {
+    "text": "VS Code",
+    "color": "#D8E1E8"
+  },
+  "headline": {
+    "color": "#D8E1E8",
+    "keepTogether": [
+      "Visual Studio Code",
+      "VS Code",
+      "GitHub Universe"
+    ]
+  },
+  "imageContainer": {
+    "color": "#0D0D0E"
+  },
+  "backgrounds": [
+    {
+      "id": "blue-1",
+      "name": "Blue 1",
+      "image": "assets/backgrounds/blue-1.webp",
+      "swatchColor": "#3A93E0",
+      "swatch": [
+        "#071c35",
+        "#1d5d9d",
+        "#40aafe"
+      ],
+      "textureTint": "#5AC8FF"
+    },
+    {
+      "id": "blue-2",
+      "name": "Blue 2",
+      "image": "assets/backgrounds/blue-2.webp",
+      "swatchColor": "#0A5FAA",
+      "swatch": [
+        "#041424",
+        "#0570bb",
+        "#3a97db"
+      ],
+      "textureTint": "#4FB4FF"
+    },
+    {
+      "id": "green",
+      "name": "Green",
+      "image": "assets/backgrounds/green.webp",
+      "swatchColor": "#04757B",
+      "swatch": [
+        "#002f2c",
+        "#024f50",
+        "#00aebe"
+      ],
+      "textureTint": "#3FE0E8"
+    }
+  ],
+  "textures": [
+    {
+      "id": "dots",
+      "name": "Dots",
+      "note": "From the Random Dot Grid sketch: same-size square dots on a regular grid, with a share of them left out at random. Sizes are at 1920 px wide; the dots are drawn at 70% opacity with the Soft Light blend mode (as in Figma). Clicking the selected swatch again gives a new arrangement.",
+      "spacing": 16,
+      "size": 4,
+      "skip": 0.25,
+      "opacity": 0.7,
+      "blend": "soft-light"
+    },
+    {
+      "id": "light-grid",
+      "name": "Light grid",
+      "note": "From the QUANTUM sketch (a breathing square grid), drawn as one still frame. Spacing and square sizes are the sketch's own pixel sizes at 1920 px wide (scale 1); raise scale to make the whole grid bigger, keeping its proportions. White squares on a transparent background at 70% opacity with Soft Light. Clicking the selected swatch again gives a new arrangement.",
+      "scale": 1,
+      "spacing": 21,
+      "minSize": 4,
+      "maxSize": 8,
+      "patchScale": 0.035,
+      "dark": 0.14,
+      "light": 0.62,
+      "grain": 0.6,
+      "pulse": 0.55,
+      "snap": 3,
+      "twinkle": 0.5,
+      "waveScale": 0.035,
+      "shutter": 0.08,
+      "samples": 10,
+      "lowAlpha": 0.08,
+      "color": "#FFFFFF",
+      "opacity": 0.7,
+      "blend": "soft-light",
+      "swatchScale": 0.9
+    },
+    {
+      "id": "wave",
+      "name": "Wave",
+      "note": "From the horizontal-streak noise grid sketch (1920 x 1080), drawn as one still frame (frame 1). The grid is a little tighter than the sketch's (18 px cells, not 22). Each grid cell gets a square sized by noise stretched sideways, which makes the long horizontal streaks. The sketch's squares are 1-4 px; here they are 3-6 px (one step each, every square bigger), because tiny squares vanish once the thumbnail is shown smaller than 1920 wide (in the tool and on the blog), and every cell should show a square. White squares on a transparent background at 70% opacity with Soft Light. scale enlarges the whole grid in proportion. Clicking the selected swatch again gives a new variation.",
+      "scale": 1,
+      "cell": 18,
+      "xScale": 0.035,
+      "yScale": 0.22,
+      "lo": 0.3,
+      "hi": 0.7,
+      "sizes": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "scrollSpeed": 0.02,
+      "evolveSpeed": 0.01,
+      "rowSpeedVariation": 0.5,
+      "frame": 1,
+      "color": "#FFFFFF",
+      "opacity": 0.7,
+      "blend": "soft-light",
+      "swatchScale": 1.4
+    },
+    {
+      "id": "codicon",
+      "name": "Codicons",
+      "note": "From the Light grid web sketch in its Codicons style: a grid of small dots that turn into VS Code icons where a light sweeps over them, held still at one moment of the sweep (sweepPosition, like the sketch's Sweep position slider). Settings match the sketch's panel: cell size, spacing, grid visibility (base), brightness steps (levels), evenness, leading edge glow (crest) and leading band (lightEdge). White icons on a transparent background at 70% opacity with Soft Light. Clicking the selected swatch again gives a new arrangement. Icons: VS Code Codicons, github.com/microsoft/vscode-codicons, CC BY 4.0.",
+      "font": "assets/fonts/codicon.ttf",
+      "scale": 1,
+      "cell": 9,
+      "gap": 11,
+      "base": 0.5,
+      "levels": 16,
+      "evenness": 1,
+      "crest": 1,
+      "lightEdge": 0.17,
+      "sweepDur": 3.5,
+      "stay": 1.6,
+      "fadeSoft": 0.18,
+      "sweepPosition": 0.5,
+      "direction": "tl-br",
+      "color": "#FFFFFF",
+      "opacity": 0.7,
+      "blend": "soft-light",
+      "swatchScale": 1.4
+    }
+  ],
+  "formats": [
+    {
+      "id": "blog",
+      "name": "Blog thumbnail"
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube thumbnail",
+      "soon": true
+    },
+    {
+      "id": "newsletter",
+      "name": "Newsletter",
+      "soon": true
+    },
+    {
+      "id": "linkedin",
+      "name": "LinkedIn post",
+      "soon": true
+    }
+  ],
+  "imageDarkMode": {
+    "allowOff": false,
+    "lightImages": true,
+    "darkImages": true,
+    "gamma": 0.6,
+    "maxLightness": 0.93,
+    "chroma": 1.15,
+    "darkTint": 1.2,
+    "snapRadius": {
+      "invert": 0.07
+    },
+    "matchFalloff": 0.5
+  },
+  "code": {
+    "note": "Code screenshots are read on the person's own computer by system/ocr.js and redrawn by system/code.js. Removed code is always crossed out, added code always colored, and suggestion boxes always sit beside their line (the defaults below; the tool doesn't offer other styles). People can pick the accent and removed colors, the text size (up to the largest that fits) and the line height; everything else is set here.",
+    "font": "JetBrains Mono",
+    "fontSize": {
+      "single": 21,
+      "pair": 16,
+      "min": {
+        "single": 21,
+        "pair": 11
+      }
+    },
+    "lineSpacing": {
+      "single": 2,
+      "pair": 1.75,
+      "min": {
+        "single": 2,
+        "pair": 1.2
+      }
+    },
+    "panelBorder": null,
+    "suggestionColors": [
+      {
+        "name": "Teal",
+        "color": "#12A594"
+      },
+      {
+        "name": "Blue",
+        "color": "#2F6FEB"
+      },
+      {
+        "name": "Violet",
+        "color": "#8E4EC6"
+      },
+      {
+        "name": "Orange",
+        "color": "#FF6A2B"
+      }
+    ],
+    "removalColors": [
+      {
+        "name": "Gray",
+        "color": "#A0A0A8"
+      },
+      {
+        "name": "Red",
+        "color": "#E5484D"
+      },
+      {
+        "name": "Rust",
+        "color": "#B83E0E"
+      }
+    ],
+    "defaults": {
+      "suggestion": "#12A594",
+      "removal": "#A0A0A8",
+      "strike": true,
+      "addText": true,
+      "box": "beside",
+      "names": true
+    }
+  }
+}

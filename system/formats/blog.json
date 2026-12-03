@@ -1,0 +1,121 @@
+{
+  "id": "blog",
+  "name": "Blog",
+  "description": "Blog thumbnail",
+  "canvas": {
+    "width": 1920,
+    "height": 1080
+  },
+  "export": {
+    "type": "png",
+    "filenamePrefix": "vscode-blog"
+  },
+  "margin": 80,
+  "grid": {
+    "columns": 8,
+    "gutter": 16
+  },
+  "headline": {
+    "size": 88,
+    "lineHeight": 95,
+    "tracking": 0,
+    "rules": {
+      "noWidows": true,
+      "stagger": {
+        "minDifference": 0.05,
+        "idealDifference": 0.15,
+        "maxDifference": 0.4
+      },
+      "shortestLine": 0.3,
+      "phraseBreakBonus": 15
+    }
+  },
+  "wordmark": {
+    "size": 42,
+    "tracking": 0,
+    "position": "top-right"
+  },
+  "imageContainer": {
+    "radius": 24,
+    "padding": 48,
+    "imageRadius": 12
+  },
+  "layouts": [
+    {
+      "id": "wide",
+      "name": "Layout 1",
+      "lines": [
+        1,
+        2,
+        3
+      ],
+      "charLimit": 72,
+      "headline": {
+        "column": 1,
+        "span": 5,
+        "top": 80,
+        "verticalAlign": "top",
+        "exceptionSpan": 6
+      },
+      "image": {
+        "column": 1,
+        "span": 8,
+        "y": 540,
+        "height": 540,
+        "padding": 50,
+        "minRatio": 2,
+        "growUp": {
+          "emptyTitleLines": 1,
+          "minTitleLines": 2
+        },
+        "pair": {
+          "gap": 40
+        },
+        "align": "center",
+        "bleedBottom": true,
+        "suits": "wide",
+        "darkMode": [
+          "light",
+          "dark"
+        ],
+        "hint": "Images: Product UI, side-by-side comparisons, code snippets, etc."
+      },
+      "description": "Product UI and side-by-side comparisons"
+    },
+    {
+      "id": "square",
+      "name": "Layout 2",
+      "lines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "charLimit": 80,
+      "headline": {
+        "column": 5,
+        "span": 4,
+        "paddingLeft": 50,
+        "verticalAlign": "center",
+        "offsetY": 6
+      },
+      "image": {
+        "column": 1,
+        "span": 4,
+        "y": 80,
+        "height": 920,
+        "maxRatio": 2,
+        "align": "left",
+        "bleedBottom": false,
+        "suits": "square",
+        "darkMode": [
+          "light",
+          "dark"
+        ],
+        "hint": "Images: Diagrams, charts, graphs, etc."
+      },
+      "description": "Diagrams, charts and graphs in square or portrait format"
+    }
+  ]
+}

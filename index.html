@@ -1,0 +1,1745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VS Code Asset Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..600&family=JetBrains+Mono:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+/* VOICE work tool: calm, exact, nothing to decide but the few choices
+   IDEA an elegant VS Code: a large page title, then the toolbar sitting just above the proof
+        (grouped with it, like Carbon's text toolbar), and the two actions as separate buttons below
+   COLOUR VS Code Dark: #191A1B toolbars and Copy, #0D0D0E page (the container color), #252526 widgets, #0078D4 for the one action
+   TYPE Inter for the tool (Inter Display for the page title); SF Pro only inside the image
+   LAYOUT one column, edges shared by every row: title, toolbar, proof, footer */
+@font-face{font-family:"Inter Display";src:url(assets/fonts/InterDisplay-SemiBold.woff) format("woff");font-weight:600;font-display:swap}
+:root{color-scheme:dark;
+--chrome:#191a1b;
+--editor:#0d0d0e;
+--widget:#252526;
+--border:#2b2b2b;
+--widget-border:#3a3a3c;
+--fg:#cccccc;
+--fg-strong:#e7e7e7;
+--muted:#9d9d9d;
+--hover:rgba(255,255,255,.07);
+--input:#313131;
+--accent:#0078d4;
+--accent-hover:#026ec1;
+--focus:#0078d4;
+--link:#4daafc;
+--ok:#89d185;
+--warn:#cca700;
+--warn-fg:#e2c08d;
+--bad:#f14c4c;
+--bad-fg:#f48771;
+--select:#04395e;
+--sw-on:#070708;
+--shadow:0 4px 16px rgba(0,0,0,.42);
+--ui:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--editor);color:var(--fg);font:13px/1.45 var(--ui);overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:1px solid var(--focus);outline-offset:2px}
+.app{height:100%;display:flex;flex-direction:column}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* page title: tool name, with the format as a subheader under it */
+.pagehead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 24px;min-height:44px;margin:0 0 20px}
+.pagehead h1{margin:0;font:600 18px/1.25 Inter,var(--ui);letter-spacing:-.005em;color:var(--fg-strong)}
+.pagehead h1 span{display:block}
+.dd.dd-fmt{height:40px;padding:0 8px 0 12px;margin-right:-8px;gap:10px}
+.dd.dd-fmt .name{font:400 16px/1 Inter,var(--ui);color:var(--fg)}
+.dd.dd-fmt svg.chev{width:16px;height:16px}
+
+.stage{flex:1;min-height:0;display:flex;flex-direction:column;padding:28px clamp(16px,3vw,56px) 24px}
+.fit{flex:1;min-height:0;display:grid;place-items:start center;container-type:size}
+.work{width:min(100%,calc((100cqh - 190px) * var(--ar,1.7778)));display:flex;flex-direction:column;container-type:inline-size}
+.work.has-codebar{width:min(100%,calc((100cqh - 250px) * var(--ar,1.7778)))}
+
+/* toolbar: same width as the proof, a small gap above it, like Carbon's text toolbar */
+.toolbar{display:flex;align-items:center;flex-wrap:wrap;min-height:52px;margin:0 0 8px;padding:0 8px;background:var(--chrome);border:1px solid var(--border);border-radius:6px}
+.tb-group{position:relative;display:flex;align-items:center;gap:10px;min-height:50px;padding:0 12px}
+.tb-group.tb-layout{padding:0 8px 0 0}
+.tb-group+.tb-group::before{content:"";position:absolute;left:0;top:50%;width:1px;height:18px;transform:translateY(-50%);background:var(--widget-border)}
+.tb-group.row-start::before{display:none}
+.tb-label,.dd .name{font:400 13px/1 Inter,var(--ui);color:var(--fg);white-space:nowrap}
+.dd{display:flex;align-items:center;gap:8px;height:34px;padding:0 8px 0 6px;background:transparent;border:0;border-radius:5px;text-align:left;transition:background .12s}
+.dd:hover,.dd[aria-expanded=true]{background:var(--hover)}
+.dd svg.chev{width:14px;height:14px;color:var(--muted);transition:transform .2s ease}
+.dd[aria-expanded=true] svg.chev{transform:rotate(180deg)}
+.thumb{display:block;width:48px;height:27px;border-radius:4px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);position:relative;flex:none;background:#0b1d33}
+.thumb>*{display:block;width:100%;height:100%;object-fit:cover}
+.dd .thumb{width:32px;height:18px;border-radius:3px}
+/* swatches sit in a small container; the selected one gets a thin ring in its own color.
+   Texture swatches take the ring of the selected color. */
+.swatches{display:flex;gap:2px}
+.sw{display:block;width:44px;height:34px;padding:7px;border:0;border-radius:7px;background:transparent;transition:background .15s}
+.sw>i,.sw>canvas{display:block;width:100%;height:100%;border-radius:2px;transition:box-shadow .15s}
+.sw>i{background:var(--c,#333);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.sw>canvas{outline:1px solid rgba(255,255,255,.1);outline-offset:-1px}
+.sw:hover{background:rgba(255,255,255,.05)}
+.sw[aria-checked=true]>i,.sw[aria-checked=true]>canvas{box-shadow:0 0 0 2px var(--chrome),0 0 0 3.5px var(--ring,var(--c))}
+.sw:focus-visible{outline:1px solid var(--focus);outline-offset:1px}
+
+/* second toolbar, only for code: shows once a screenshot is recognized as code */
+.codebar{animation:barIn .22s cubic-bezier(.2,.9,.25,1)}
+/* (a little tighter than the first toolbar, so the code settings fit on one row) */
+.codebar .tb-group{gap:8px;padding:0 10px}
+.codebar .sw{width:36px;padding:7px 5px}
+@keyframes barIn{from{opacity:0;transform:translateY(-4px)}}
+.tb-group.off{opacity:.4;pointer-events:none}
+.seg{display:flex;gap:2px}
+.seg button{height:34px;padding:0 12px;border:0;border-radius:7px;background:transparent;font:400 13px/1 Inter,var(--ui);color:var(--fg);transition:background .15s}
+.seg button:hover{background:rgba(255,255,255,.05)}
+.seg button[aria-checked=true]{background:var(--sw-on)}
+.code-state{display:flex;align-items:center;gap:8px;font:400 13px/1 Inter,var(--ui);color:var(--muted);white-space:nowrap}
+.spin{width:14px;height:14px;border-radius:50%;border:1.5px solid rgba(255,255,255,.18);border-top-color:var(--fg);animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sw.tg{display:grid;place-items:center;padding:0;color:var(--fg)}
+.sw.tg svg{width:16px;height:16px}
+.sw.tg[aria-pressed=true]{background:var(--sw-on)}
+.tb-btn{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--fg)}
+.tb-btn:hover{background:rgba(255,255,255,.05)}
+.tb-btn svg{width:16px;height:16px}
+.tb-btn:disabled{opacity:.35;cursor:default}
+.tb-btn:disabled:hover{background:transparent}
+/* a number with a step down and a step up; the number itself goes back to the standard */
+.step{display:flex;align-items:center;gap:0}
+/* a slider between a step down and a step up: its ends are the smallest and largest it can go */
+.step input[type=range]{-webkit-appearance:none;appearance:none;width:64px;height:34px;margin:0 2px;padding:0;background:transparent;cursor:pointer}
+.step input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:linear-gradient(to right,var(--fg) var(--p,50%),var(--widget-border) var(--p,50%))}
+.step input[type=range]::-moz-range-track{height:2px;border-radius:1px;background:linear-gradient(to right,var(--fg) var(--p,50%),var(--widget-border) var(--p,50%))}
+.step input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-5px;border:0;border-radius:50%;background:var(--fg-strong,#fff);box-shadow:0 0 0 3px var(--chrome)}
+.step input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--fg-strong,#fff);box-shadow:0 0 0 3px var(--chrome)}
+.step input[type=range]:focus-visible{outline:1px solid var(--focus);outline-offset:2px;border-radius:4px}
+.step input[type=range]:disabled{opacity:.35;cursor:default}
+.step .tb-btn{width:28px}
+
+/* dropdown list, like a VS Code quick pick */
+.menu{position:fixed;z-index:50;padding:4px;background:var(--widget);border:1px solid var(--widget-border);border-radius:8px;box-shadow:var(--shadow);visibility:hidden;opacity:0;transform:translateY(-4px);transition:opacity .12s ease,transform .12s ease,visibility 0s linear .12s}
+.menu[data-side=top]{transform:translateY(4px)}
+.menu.open{visibility:visible;opacity:1;transform:none;transition:opacity .14s ease,transform .18s cubic-bezier(.2,.9,.25,1),visibility 0s}
+.menu:focus{outline:none}
+.opt{display:grid;grid-template-columns:auto minmax(0,1fr) 16px;align-items:center;gap:10px;min-height:44px;padding:6px 8px 6px 6px;border-radius:5px;cursor:pointer;color:var(--fg)}
+.opt.active{background:var(--select);color:var(--fg-strong)}
+.menu.plain .opt{grid-template-columns:minmax(0,1fr) 16px;min-height:40px;padding:8px 10px}
+.opt[aria-disabled=true]{cursor:default;color:var(--muted)}
+.opt[aria-disabled=true].active{background:transparent}
+.opt .tick{width:16px;height:16px;color:var(--fg-strong);opacity:0}
+.opt[aria-selected=true] .tick{opacity:1}
+.opt-text small{display:block;margin-top:1px;font-size:12px;line-height:1.35;color:var(--muted)}
+.opt.active .opt-text small{color:#b8c4cf}
+
+/* the proof */
+.proof{position:relative;width:100%;aspect-ratio:var(--ar,1.7778)}
+.proof{container-type:inline-size}
+.proof canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:6px}
+#out{background:#0b1d33;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 24px 60px -24px rgba(0,0,0,.7)}
+#ghost{pointer-events:none;opacity:0}
+
+/* below the proof: messages on the left, the two buttons on the right */
+.foot{display:flex;align-items:flex-start;gap:16px;margin-top:16px}
+.msgs{flex:1 1 auto;display:grid;gap:4px;padding-top:6px}
+.foot .count{flex:none;padding-top:6px;min-width:44px}
+.acts{flex:none;display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:32px;padding:0 14px;border:0;border-radius:5px;font-size:13px;font-weight:500;white-space:nowrap;transition:background .12s,opacity .15s}
+.btn svg{width:16px;height:16px;flex:none}
+.btn.pri{background:var(--accent);color:#fff}
+.btn.pri:hover{background:var(--accent-hover)}
+.btn.sec{background:var(--chrome);color:var(--fg);box-shadow:inset 0 0 0 1px var(--border)}
+.btn.sec:hover{background:#232426}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+.btn.pri:disabled:hover{background:var(--accent)}
+.btn.sec:disabled:hover{background:var(--chrome)}
+.count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;transition:color .2s}
+.count.over{color:var(--warn-fg)}
+.status{display:flex;align-items:flex-start;gap:6px;margin:0;font-size:13px;line-height:20px;color:var(--fg)}
+.status svg{width:16px;height:16px;flex:none;margin-top:2px}
+.status.ok svg{color:var(--ok)}
+.status.warn{color:var(--warn-fg)}
+.status.warn svg{color:var(--warn)}
+.status.bad{color:var(--bad-fg)}
+.status.bad svg{color:var(--bad)}
+.status.info{color:var(--muted)}
+.link{border:0;background:none;padding:0;color:var(--link);text-decoration:none}
+.link:hover{text-decoration:underline;text-underline-offset:2px}
+
+/* narrow column: toolbar groups wrap without dividers, buttons share the row */
+@container (max-width:560px){
+.tb-group{padding:0 8px}
+.tb-group+.tb-group::before{display:none}
+.foot{flex-wrap:wrap;gap:10px 12px}
+.msgs{flex:1 1 0}
+.acts{flex:1 1 100%}
+.btn{flex:1}
+}
+
+/* on the image: image actions, cut-off warning, drop area, the editable headline */
+.imgzone{position:absolute;z-index:2}
+.imgtools{position:absolute;top:12px;right:12px;display:flex;gap:2px;padding:2px;background:var(--widget);border:1px solid var(--widget-border);border-radius:6px;box-shadow:var(--shadow);opacity:0;transition:opacity .15s}
+.imgzone:hover .imgtools,.imgzone.hot .imgtools,.imgtools:focus-within{opacity:1}
+@media (hover:none){.imgtools{opacity:1}}
+.ib{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--fg);transition:background .12s}
+.ib:hover{background:rgba(255,255,255,.1)}
+.ib:focus-visible{outline-offset:-1px}
+.ib svg{width:16px;height:16px}
+.ib.txt{display:flex;align-items:center;gap:6px;width:auto;padding:0 9px 0 7px;font:400 12px/1 var(--ui);white-space:nowrap}
+/* Redraw as code stands out: blue text and outline, no fill */
+#tocode,#tocode2{color:var(--link);box-shadow:inset 0 0 0 1px var(--link)}
+#tocode:hover,#tocode2:hover{background:rgba(77,170,252,.12)}
+.cutoff{position:absolute;border:2px dashed #f48771;border-radius:12px;pointer-events:none;display:flex;align-items:flex-start;justify-content:center}
+.cutoff.bleed{border-bottom:0;border-radius:12px 12px 0 0}
+.cutoff span{margin-top:12px;padding:3px 8px;border-radius:4px;background:rgba(30,10,10,.85);color:#f8a99a;font-size:12px;font-weight:600}
+/* the empty image area: frosted glass with a light tint (no dark shading) inside a dashed edge */
+.slot{position:absolute;z-index:2;display:grid;place-items:center;border:1.5px dashed rgba(255,255,255,.5);border-radius:12px;color:rgba(255,255,255,.92);font-size:13px;font-weight:500;cursor:pointer;transition:opacity .25s,border-color .15s,background .15s,box-shadow .15s;
+  background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.05) 55%,rgba(255,255,255,.08));-webkit-backdrop-filter:blur(14px) saturate(110%);backdrop-filter:blur(14px) saturate(110%);
+}
+.slot:hover,.dragging .slot{border-color:rgba(255,255,255,.85);background:linear-gradient(160deg,rgba(255,255,255,.19),rgba(255,255,255,.08) 55%,rgba(255,255,255,.12))}
+.slot:focus-visible{outline:1px solid #fff;outline-offset:-5px}
+.slot.bleed{border-bottom:0;border-radius:12px 12px 0 0}
+.slot>span{text-align:center;padding:0 24px;max-width:560px}
+.slot-t{display:block;font-size:clamp(13px,1.4vw,17px);font-weight:500;color:#fff}
+.slot-h{display:block;margin-top:6px;font-size:clamp(11px,1vw,13px);font-weight:400;opacity:.75}
+/* small previews: keep only the main line */
+@container (max-width:440px){.slot-h{display:none}}
+/* redrawn code is edited in place: invisible monospace text laid exactly over the drawn code */
+.code-layer{position:absolute;left:0;top:0;z-index:3;transform-origin:0 0;pointer-events:none;overflow:hidden}
+.code-edit{position:absolute;margin:0;padding:0;white-space:pre;color:transparent;caret-color:#e7e7e7;font-family:"JetBrains Mono",monospace;font-weight:400;pointer-events:auto;cursor:text;outline:none}
+.code-edit .ln{display:block;white-space:pre}
+/* the Tab arrow in the gutter can be dragged to another line */
+.code-mark{position:absolute;margin:0;padding:0;border:0;border-radius:6px;background:transparent;pointer-events:auto;cursor:ns-resize;touch-action:none}
+.code-mark:hover,.code-mark.drag{background:rgba(255,255,255,.08)}
+.code-mark:focus-visible{outline:2px solid var(--focus);outline-offset:0}
+/* a suggestion box's own small toolbar, on hover: move it to another line, or delete it */
+.box-tools{position:absolute;display:flex;gap:2px;padding:2px;background:var(--widget);border:1px solid var(--widget-border);border-radius:6px;box-shadow:var(--shadow);transform-origin:0 0;pointer-events:auto;opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s linear .15s}
+.box-tools.on{opacity:1;visibility:visible;transition:opacity .15s}
+.box-tools .grip{cursor:ns-resize;touch-action:none}
+.box-tools .grip.drag{background:rgba(255,255,255,.1)}
+.code-edit ::selection{background:rgba(120,190,255,.32);color:transparent}
+/* the editable headline is laid out at canvas size (1920 wide) and scaled down, so its lines,
+   caret and selection sit exactly on the type drawn in the canvas */
+.hl-layer{position:absolute;left:0;top:0;z-index:3;transform-origin:0 0;pointer-events:none}
+.hl-edit{position:absolute;margin:0;padding:0;white-space:pre;color:transparent;caret-color:#fff;font-family:var(--hf,Inter),Inter,sans-serif;font-weight:600;pointer-events:auto;cursor:text;outline:none}
+.hl-edit .ln{display:block;white-space:pre}
+.hl-edit:focus,.hl-edit:focus-visible{outline:none}
+.hl-edit ::selection{background:rgba(120,190,255,.38);color:transparent}
+.hl-edit.empty::before{content:attr(data-ph);position:absolute;left:0;top:0;color:rgba(216,225,232,.5);pointer-events:none;white-space:pre}
+.dropmask{position:absolute;z-index:5;inset:-8px;display:grid;place-items:center;border:1.5px solid var(--focus);border-radius:10px;background:rgba(0,120,212,.2);color:#fff;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .15s}
+.dragging .dropmask{opacity:1}
+.load{position:absolute;z-index:4;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:5px 12px;border-radius:20px;background:rgba(8,12,20,.65);color:#e3edf5;font-size:12px;font-variant-numeric:tabular-nums;transition:opacity .3s}
+.load[hidden]{display:none}
+.load i{display:block;width:90px;height:2px;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden}
+.load b{display:block;height:100%;width:0;background:#e3edf5;transition:width .15s}
+
+/* hover names and notifications, VS Code style */
+.tip{position:fixed;z-index:60;left:0;top:0;padding:3px 8px;border-radius:4px;background:var(--widget);border:1px solid var(--widget-border);box-shadow:var(--shadow);color:var(--fg);font-size:12px;line-height:1.4;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s}
+.tip.on{opacity:1;transition-delay:.15s}
+.toast{position:fixed;right:16px;bottom:16px;z-index:60;transform:translateY(8px);padding:10px 14px;border-radius:6px;background:var(--widget);border:1px solid var(--widget-border);box-shadow:var(--shadow);color:var(--fg);font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.2,.9,.25,1);max-width:calc(100vw - 32px)}
+.toast.on{opacity:1;transform:none}
+
+@media (max-width:860px),(max-height:520px){
+html,body,.app{height:auto}
+.stage{padding:20px max(12px,3vw) 28px}
+.fit{container-type:normal}
+.work,.work.has-codebar{width:100%}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <main class="stage" id="stage">
+    <div class="fit">
+      <div class="work">
+        <header class="pagehead">
+          <h1 id="apptitle"><span>VS Code</span><span>Asset generator</span></h1>
+          <span class="vh" id="lab-format">Asset</span>
+          <button class="dd dd-fmt" id="dd-format" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lab-format dd-format-name"></button>
+        </header>
+        <div class="toolbar" role="toolbar" aria-label="Design">
+          <div class="tb-group tb-layout"><span class="vh" id="lab-layout">Layout</span><button class="dd" id="dd-layout" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lab-layout dd-layout-name"></button></div>
+          <div class="tb-group"><span class="tb-label" id="lab-color">Color</span><div class="swatches" id="colors" role="radiogroup" aria-labelledby="lab-color"></div></div>
+          <div class="tb-group"><span class="tb-label" id="lab-texture">Texture</span><div class="swatches" id="textures" role="radiogroup" aria-labelledby="lab-texture"></div></div>
+        </div>
+        <div class="toolbar codebar" id="codebar" role="toolbar" aria-label="Code" hidden>
+          <div class="tb-group tb-code">
+            <span class="code-state" id="codestate" hidden><span class="spin" aria-hidden="true"></span>Reading</span>
+            <div class="seg" id="codeview" role="radiogroup" aria-label="Show"><button role="radio" data-v="code">Redrawn</button><button role="radio" data-v="shot">Original</button></div>
+            <button class="tb-btn" id="coderetry" data-tip="Read the screenshot again" aria-label="Read the screenshot again" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 0 1 9.6-3.6L13.5 6"/><path d="M13.5 2.5V6H10"/><path d="M13.5 8a5.5 5.5 0 0 1-9.6 3.6L2.5 10"/><path d="M2.5 13.5V10H6"/></svg></button>
+          </div>
+          <div class="tb-group"><span class="tb-label" id="lab-size">Text size</span>
+            <div class="step" role="group" aria-labelledby="lab-size">
+              <button class="tb-btn" id="fs-dn" data-tip="Smaller" aria-label="Smaller text"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M3.5 8h9"/></svg></button>
+              <input type="range" id="fs-r" min="11" max="40" step="1" aria-labelledby="lab-size" data-tip="Double-click for the standard size">
+              <button class="tb-btn" id="fs-up" data-tip="Larger" aria-label="Larger text"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M3.5 8h9M8 3.5v9"/></svg></button>
+            </div></div>
+          <div class="tb-group"><span class="tb-label" id="lab-lh">Line height</span>
+            <div class="step" role="group" aria-labelledby="lab-lh">
+              <button class="tb-btn" id="lh-dn" data-tip="Tighter" aria-label="Tighter line height"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M3.5 8h9"/></svg></button>
+              <input type="range" id="lh-r" min="1.2" max="2.6" step="0.1" aria-labelledby="lab-lh" data-tip="Double-click for the standard line height">
+              <button class="tb-btn" id="lh-up" data-tip="Looser" aria-label="Looser line height"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M3.5 8h9M8 3.5v9"/></svg></button>
+            </div></div>
+          <div class="tb-group"><span class="tb-label" id="lab-sugg">Accent</span><div class="swatches" id="sugg" role="radiogroup" aria-labelledby="lab-sugg"></div></div>
+          <div class="tb-group"><span class="tb-label" id="lab-remv">Removed</span><div class="swatches" id="remv" role="radiogroup" aria-labelledby="lab-remv"></div></div>
+        </div>
+        <div class="proof" id="proof">
+          <canvas id="out" width="1920" height="1080" aria-label="Preview of the image"></canvas>
+          <canvas id="ghost" width="1920" height="1080" aria-hidden="true"></canvas>
+          <div class="cutoff" id="cutoff" hidden><span id="cutofftxt">Cut off: too wide for this layout</span></div>
+          <div class="slot" id="slot" role="button" tabindex="0" aria-label="Add an image" hidden><span><span class="slot-t">Drop image here</span><span class="slot-h" id="slothint"></span></span></div>
+          <div class="imgzone" id="imgzone" hidden>
+            <div class="imgtools">
+              <button class="ib txt" id="tocode" aria-label="Redraw as code" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M9 3l-2 10"/></svg><span>Redraw as code</span></button>
+              <button class="ib" id="addpair" data-tip="Add a second image to show side by side" aria-label="Add a second image to show side by side" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"><rect x="1.5" y="3" width="5.5" height="10" rx="1"/><rect x="9" y="3" width="5.5" height="10" rx="1" stroke-dasharray="1.6 1.4"/><path d="M11.75 6.4v3.2M10.15 8h3.2" stroke-linecap="round"/></svg></button>
+              <button class="ib" id="replace" data-tip="Replace image" aria-label="Replace image"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 0 1 9.6-3.6L13.5 6"/><path d="M13.5 2.5V6H10"/><path d="M13.5 8a5.5 5.5 0 0 1-9.6 3.6L2.5 10"/><path d="M2.5 13.5V10H6"/></svg></button>
+              <button class="ib" id="remove" data-tip="Remove image" aria-label="Remove image"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
+            </div>
+          </div>
+          <div class="imgzone" id="imgzone2" hidden>
+            <div class="imgtools">
+              <button class="ib txt" id="tocode2" aria-label="Redraw the right image as code" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M9 3l-2 10"/></svg><span>Redraw as code</span></button>
+              <button class="ib" id="replace2" data-tip="Replace the right image" aria-label="Replace the right image"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 0 1 9.6-3.6L13.5 6"/><path d="M13.5 2.5V6H10"/><path d="M13.5 8a5.5 5.5 0 0 1-9.6 3.6L2.5 10"/><path d="M2.5 13.5V10H6"/></svg></button>
+              <button class="ib" id="remove2" data-tip="Remove the right image" aria-label="Remove the right image"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
+            </div>
+          </div>
+          <div class="code-layer" id="codelayer"></div>
+          <div class="hl-layer" id="hllayer"><div class="hl-edit" id="hledit" contenteditable="true" role="textbox" aria-label="Headline" aria-multiline="false" spellcheck="true" data-ph="Type a headline"></div></div>
+          <div class="load" id="load" hidden><span id="loadtxt">Loading background</span><i><b id="loadbar"></b></i></div>
+          <div class="dropmask">Drop to add the image</div>
+        </div>
+        <div class="foot">
+          <span class="count" id="count"></span>
+          <div class="msgs"><p class="status" id="status" aria-live="polite"></p><p class="status" id="imgnote" aria-live="polite" hidden></p></div>
+          <div class="acts">
+            <button class="btn sec" id="copy" data-tip="Copy the image to paste it anywhere"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg>Copy</button>
+            <button class="btn pri" id="download"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M3 13.5h10"/></svg>Download PNG</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="system/textures.js"></script>
+<script src="system/code.js"></script>
+<script src="system/ocr.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const SAMPLE_TEXT = 'Write your own headline to export';
+const OLD_SAMPLES = ['Technical report on the unified GitHub Copilot inline suggestions model', 'Your headline goes here', 'Your title goes here'];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem('asset-gen:' + k)); } catch (e) { return null; } },
+  set(k, v){ try { localStorage.setItem('asset-gen:' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const ICON = {   /* 16px line icons in the spirit of VS Code's codicons */
+  ok: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7"/></svg>',
+  warn: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2 14.2 13H1.8z"/><path d="M8 6.4v3.2M8 11.4h.01"/></svg>',
+  bad: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><circle cx="8" cy="8" r="5.9"/><path d="m5.9 5.9 4.2 4.2M10.1 5.9l-4.2 4.2"/></svg>',
+  chev: '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>',
+  edit: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 2.9l2.5 2.5-7.6 7.6H3v-2.5z"/><path d="m9.2 4.3 2.5 2.5"/></svg>',
+  image: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10" rx="1"/><circle cx="5.8" cy="6.3" r="1"/><path d="m14 10.5-3.5-3.5L4 13"/></svg>',
+  tick: '<svg class="tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7"/></svg>'
+};
+
+let V = null, F = null, capH = 62, wmCapH = 30, downloads = null;
+const FAM = { headline: 'Inter', wordmark: 'Inter' }, FSRC = { headline: '', wordmark: '' };
+const S = { layout: null, bg: null, tex: null, text: '', image: null, image2: null, seed: Math.floor(Math.random() * 1e5), res: { status: 'empty', lines: [] } };
+const out = $('#out'), ghost = $('#ghost'), octx = out.getContext('2d');
+const meas = document.createElement('canvas').getContext('2d');
+const bgImgs = new Map(), bgLoads = new Map();
+let base = null, baseKey = '';
+/* a texture that needed a font draws once the font is in */
+addEventListener('brandtextures:ready', () => { baseKey = ''; if (V && F) { repaintTextures(); render(false); } });
+
+const layout = () => F.layouts.find(l => l.id === S.layout) || F.layouts[0];
+const bgDef = () => V.backgrounds.find(b => b.id === S.bg) || V.backgrounds[0];
+function setFont(ctx, role, size, tracking){ ctx.font = `${V.fonts[role].weight} ${size}px ${FAM[role]}, Inter, sans-serif`; if ('letterSpacing' in ctx) ctx.letterSpacing = (tracking || 0) + 'px'; }
+/* grid: layouts place the headline and image by column; pixels are worked out here */
+const colW = () => (F.canvas.width - 2 * F.margin - (F.grid.columns - 1) * F.grid.gutter) / F.grid.columns;
+const colX = c => F.margin + (c - 1) * (colW() + F.grid.gutter);
+const spanW = n => n * colW() + (n - 1) * F.grid.gutter;
+function resolveLayouts(){
+  for (const L of F.layouts) {
+    const h = L.headline, im = L.image;
+    if (h.column) h.x = Math.round(colX(h.column) + (h.paddingLeft || 0));
+    if (im.column) im.area = { x: Math.round(colX(im.column)), y: im.y, width: Math.round(spanW(im.span)), height: im.height };
+  }
+}
+function headlineMax(L, span){
+  const h = L.headline;
+  if (!h.span) return h.maxWidth;
+  return Math.round(spanW(span || h.span) - (h.paddingLeft || 0) - (h.paddingRight || 0));
+}
+
+/* ---------- loading ---------- */
+async function getJSON(url){ const r = await fetch(url); if (!r.ok) throw new Error(url); return r.json(); }
+async function fetchProgress(url, onp){
+  const r = await fetch(url); if (!r.ok || !r.body) return r.blob();
+  const total = +r.headers.get('Content-Length') || 0, reader = r.body.getReader(), parts = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; onp(got, total); }
+  return new Blob(parts);
+}
+function loadBg(id, showProgress){
+  if (bgLoads.has(id)) return bgLoads.get(id);
+  const d = V.backgrounds.find(b => b.id === id);
+  const p = (async () => {
+    const blob = await fetchProgress(d.image, (got, total) => {
+      if (!showProgress) return;
+      $('#load').hidden = false;
+      $('#loadtxt').textContent = total ? `Loading background ${Math.round(got / total * 100)}%` : `Loading background ${(got / 1048576).toFixed(1)} MB`;
+      $('#loadbar').style.width = total ? (got / total * 100) + '%' : '50%';
+    });
+    const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode();
+    bgImgs.set(id, img); return img;
+  })();
+  bgLoads.set(id, p);
+  p.catch(() => bgLoads.delete(id));
+  return p;
+}
+const isApple = /mac|iphone|ipad|ios/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent);
+/* SF Pro cannot be bundled (Apple's license), so the tool uses the copy on the computer:
+   an installed SF Pro (by name), or the Apple system font, which is SF Pro.
+   Anywhere else the preview uses the bundled stand-in and export stays off. */
+async function loadRole(role){
+  const spec = V.fonts[role], fam = 'Brand-' + role;
+  if (spec.local && spec.local.length) {
+    try {
+      const f = new FontFace(fam + '-local', spec.local.map(n => `local("${n}")`).join(', '), { weight: String(spec.weight) });
+      await f.load(); document.fonts.add(f); FAM[role] = `"${fam}-local"`; FSRC[role] = spec.name; return;
+    } catch (e) {}
+  }
+  if (spec.useAppleSystemFont && isApple) { FAM[role] = 'system-ui'; FSRC[role] = spec.name; return; }
+  try {
+    const f = new FontFace(fam, `url(${spec.fallback.file})`, { weight: String(spec.weight), sizeAdjust: (spec.fallback.sizeAdjust * 100) + '%' });
+    await f.load(); document.fonts.add(f); FAM[role] = `"${fam}"`; FSRC[role] = spec.fallback.name;
+  } catch (e) { FAM[role] = 'Inter'; FSRC[role] = 'Inter'; }
+}
+async function loadFont(){
+  await Promise.all([loadRole('headline'), loadRole('wordmark')]);
+  document.documentElement.style.setProperty('--hf', FAM.headline);
+  setFont(meas, 'headline', F.headline.size, F.headline.tracking); capH = meas.measureText('H').actualBoundingBoxAscent;
+  setFont(meas, 'wordmark', F.wordmark.size, F.wordmark.tracking); wmCapH = meas.measureText('H').actualBoundingBoxAscent;
+}
+
+/* ---------- headline: breaks lines, avoids widows, staggers lengths ---------- */
+function tokens(text){
+  let t = text.replace(/\s+/g, ' ').trim();
+  for (const p of (V.headline.keepTogether || [])) {
+    const re = new RegExp(p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'), 'gi');
+    t = t.replace(re, m => m.replace(/\s+/g, '\u00A0'));
+  }
+  return t ? t.split(' ') : [];
+}
+function greedy(words, maxW){
+  const lines = []; let cur = '';
+  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (!cur || meas.measureText(t).width <= maxW) cur = t; else { lines.push(cur); cur = w; } }
+  if (cur) lines.push(cur);
+  return lines.map(t => ({ text: t, width: meas.measureText(t).width }));
+}
+const WEAK_END = /^(a|an|the|of|to|in|on|at|for|with|and|or|by|from)$/i;
+function score(b, ws, maxW, R, k, minL, words){
+  const r = ws.map(x => x / maxW);
+  const wc = b.map(([i, j]) => words.slice(i, j).reduce((a, t) => a + t.split('\u00A0').length, 0));
+  const totalWords = wc.reduce((a, x) => a + x, 0);
+  const isCap = w => /^[A-Z0-9]/.test(w);
+  const titleCase = words.filter(isCap).length / words.length > 0.6;
+  let s = 0;
+  if (k > 1 && wc[k - 1] === 1 && totalWords > k) s += 400;
+  for (let i = 0; i < k - 1; i++) if (wc[i] === 1) s += 120;
+  for (let i = 0; i < k; i++) if (r[i] < R.shortestLine) s += 600 * (R.shortestLine - r[i]);
+  const st = R.stagger;
+  const f = d => (d < st.minDifference ? 60 + 400 * (st.minDifference - d) : 150 * (d - st.idealDifference) * (d - st.idealDifference))
+    + (d > st.maxDifference ? 400 * (d - st.maxDifference) : 0);
+  for (let i = 0; i < k - 1; i++) s += f(Math.abs(r[i] - r[i + 1]));
+  for (let i = 0; i + 2 < k; i++) if ((r[i] - r[i + 1]) * (r[i + 1] - r[i + 2]) > 0) s += 50;   /* lines should alternate, not step */
+  for (let i = 0; i < k - 1; i++) {
+    const last = words[b[i][1] - 1], next = words[b[i][1]];
+    const endsPhrase = /[:;,\u2013\u2014]$/.test(last);
+    if (endsPhrase) s -= R.phraseBreakBonus;
+    else {
+      if (!titleCase && isCap(last) && isCap(next)) s += 30;   /* don't split a capitalized name */
+      if (WEAK_END.test(last)) s += 8;                          /* prefer not to end on "the", "of", "at" */
+    }
+  }
+  return s + 15 * (k - minL);
+}
+/* Long-title exception: a headline stays within its span. Only when it would need
+   more lines than the layout allows does its box extend to exceptionSpan columns. */
+function breakHeadline(text, L){
+  const base = headlineMax(L), r = breakAt(text, L, base), ex = L.headline.exceptionSpan;
+  r.maxW = base;
+  if (r.status === 'too-long' && ex) {
+    const wide = headlineMax(L, ex), r2 = breakAt(text, L, wide);
+    if (r2.status !== 'too-long') { r2.maxW = wide; r2.extended = ex; return r2; }
+    r.extendedTried = ex;
+  }
+  return r;
+}
+function breakAt(text, L, maxW){
+  const H = F.headline, words = tokens(text), n = words.length;
+  if (!n) return { status: 'empty', lines: [] };
+  setFont(meas, 'headline', H.size, H.tracking);
+  const cache = new Map();
+  const width = (i, j) => { const key = i * 1000 + j; if (!cache.has(key)) cache.set(key, meas.measureText(words.slice(i, j).join(' ')).width); return cache.get(key); };
+  const minL = Math.min(...L.lines);
+  let best = null;
+  for (const k of L.lines) {
+    if (n < k) continue;
+    const walk = (start, left, acc) => {
+      if (left === 1) {
+        const b = [...acc, [start, n]], ws = b.map(([i, j]) => width(i, j));
+        if (ws.some(x => x > maxW)) return;
+        const sc = score(b, ws, maxW, H.rules, k, minL, words);
+        if (!best || sc < best.sc) best = { sc, b, ws, k };
+        return;
+      }
+      for (let e = start + 1; e <= n - (left - 1); e++) {
+        if (width(start, e) > maxW) break;
+        walk(e, left - 1, [...acc, [start, e]]);
+      }
+    };
+    walk(0, k, []);
+  }
+  if (!best) return { status: n < minL ? 'too-short' : 'too-long', lines: greedy(words, maxW) };
+  const lines = best.b.map(([i, j], x) => ({ text: words.slice(i, j).join(' '), width: best.ws[x] }));
+  const wc = best.b.map(([i, j]) => words.slice(i, j).reduce((a, t) => a + t.split('\u00A0').length, 0)), total = wc.reduce((a, x) => a + x, 0);
+  const fragment = wc.slice(0, -1).some(x => x === 1) || best.ws.some(x => x / maxW < H.rules.shortestLine);
+  return { status: H.rules.noWidows && best.k > 1 && wc[wc.length - 1] === 1 && total > best.k ? 'widow' : 'ok', lines, fragment: fragment && total > best.k };
+}
+
+/* ---------- drawing ---------- */
+function coverDraw(ctx, img, W, H){
+  const s = Math.max(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
+  ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+}
+function getBase(){
+  const W = F.canvas.width, H = F.canvas.height, bg = bgDef(), img = bgImgs.get(bg.id);
+  const key = [F.id, bg.id, S.tex, S.seed, img ? 1 : 0].join('|');
+  if (base && key === baseKey) return base;
+  if (!base) base = document.createElement('canvas');
+  base.width = W; base.height = H;
+  const x = base.getContext('2d');
+  if (img) coverDraw(x, img, W, H);
+  else { const g = x.createLinearGradient(0, 0, W, H); bg.swatch.forEach((c, i) => g.addColorStop(i / (bg.swatch.length - 1), c)); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+  const tex = window.BrandTextures && window.BrandTextures[S.tex];
+  if (tex) { x.save(); tex(x, { width: W, height: H, tint: bg.textureTint, seed: S.seed, scale: W / 1920, p: V.textures.find(t => t.id === S.tex) }); x.restore(); }
+  baseKey = key; return base;
+}
+/* shape rules, set per layout in the format file: Layout 1 takes single images at least minRatio
+   wide (2:1), Layout 2 takes images narrower than maxRatio. Outside that, the image is outlined in
+   red and export is blocked. Side by side images are always fine. Redrawn code is judged by the
+   shape of the code itself. */
+const aspect = img => useCode(img) ? codeAspect(img) : img.w / img.h;
+const tooWide = (L, img) => !!img && !!L.image.maxRatio && aspect(img) >= L.image.maxRatio;
+const tooSquare = (L, img) => !!img && !!L.image.minRatio && !pairOn(L) && aspect(img) < L.image.minRatio;
+const padOf = L => L.image.padding ?? F.imageContainer.padding;   /* a layout can set its own padding */
+/* tall images (layouts with growUp): the image area may rise into the space under the title, but
+   its top stays one empty title line below the title's last line, so how far it can rise depends
+   on how many lines the title has */
+/* a 1-line title would let the image rise too far, so it never rises higher than under a title of minTitleLines */
+function growTop(L){ const g = L.image.growUp, n = Math.max(g.minTitleLines || 1, S.res.lines.length); return headlineTop(L, n) + (n + g.emptyTitleLines) * F.headline.lineHeight; }
+function areaFor(L, needInnerH){   /* the image area, raised only as far as the content needs */
+  const A = L.image.area;
+  if (!L.image.growUp || !needInnerH) return A;
+  const p = padOf(L), H = F.canvas.height, top = Math.round(Math.max(growTop(L), Math.min(A.y, H - needInnerH - 2 * p)));
+  return { x: A.x, y: top, width: A.width, height: H - top };
+}
+/* with growUp, a single image is shown as large as it can be: as wide as the area, or as tall as the
+   space down from one empty title line below the title, whichever it reaches first */
+function imageGeom(L, img){
+  const C = F.imageContainer, A0 = L.image.area, p = padOf(L);
+  let A = A0;
+  if (L.image.growUp) { const s = Math.min((F.canvas.height - growTop(L) - 2 * p) / img.h, (A0.width - 2 * p) / img.w); A = areaFor(L, Math.round(img.h * s)); }
+  const innerH = A.height - 2 * p, innerW = A.width - 2 * p;
+  if (tooWide(L, img)) {
+    const s = Math.max(innerH / img.h, innerW / img.w), dw = Math.round(img.w * s), dh = Math.round(img.h * s);
+    return { cx: A.x, cy: A.y, cw: A.width, ch: A.height, ix: A.x + p + Math.round((innerW - dw) / 2), iy: A.y + p + Math.round((innerH - dh) / 2), dw, dh, scale: s, cut: { x: A.x + p, y: A.y + p, w: innerW, h: innerH } };
+  }
+  const s = Math.min(innerH / img.h, innerW / img.w);
+  const dw = Math.round(img.w * s), dh = Math.round(img.h * s);
+  const cw = Math.min(A.width, dw + 2 * p);
+  const cx = Math.round(L.image.align === 'center' ? A.x + (A.width - cw) / 2 : A.x);
+  return { cx, cy: A.y, cw, ch: A.height, ix: cx + Math.round((cw - dw) / 2), iy: A.y + p + Math.round((innerH - dh) / 2), dw, dh, scale: s };
+}
+/* side by side: two images of equal width, top-aligned, running off the bottom like the container */
+const pairOn = L => !!(S.image && S.image2 && L.image.pair);
+function pairGeom(L, needs){   /* needs: the height each side wants; the area rises for the taller one */
+  const A0 = L.image.area, p = padOf(L), gap = L.image.pair.gap, pw = Math.floor((A0.width - 2 * p - gap) / 2);
+  const imgs = [S.image, S.image2], hs = needs || imgs.map(img => Math.round(img.h * pw / img.w)), A = areaFor(L, Math.max(...hs));
+  const panels = imgs.map((img, i) => ({ img, ix: A.x + p + i * (pw + gap), iy: A.y + p, dw: pw, dh: Math.round(img.h * pw / img.w), scale: pw / img.w }));
+  return { cx: A.x, cy: A.y, cw: A.width, ch: A.height, panels };
+}
+function headlineTop(L, n){
+  if (L.headline.verticalAlign === 'center') return Math.round((F.canvas.height - (capH + (n - 1) * F.headline.lineHeight)) / 2) + (L.headline.offsetY || 0);
+  return L.headline.top;
+}
+function draw(ctx){
+  const W = F.canvas.width, H = F.canvas.height, L = layout();
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(getBase(), 0, 0);
+  if (S.image) {
+    const lay = panelsFor(L), g = lay.container, r = F.imageContainer.radius, ir = F.imageContainer.imageRadius;
+    ctx.fillStyle = V.imageContainer.color;
+    ctx.beginPath(); ctx.roundRect(g.cx, g.cy, g.cw, L.image.bleedBottom ? g.ch + r * 2 : g.ch, r); ctx.fill();
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    const paint = (img, x, y, w, h, clip) => {
+      ctx.save(); ctx.beginPath(); ctx.roundRect(clip ? clip.x : x, clip ? clip.y : y, clip ? clip.w : w, clip ? clip.h : h, ir); ctx.clip();
+      ctx.drawImage(darkActive(img) && img.conv ? img.conv : img.src, x, y, w, h); ctx.restore();
+    };
+    for (const q of lay.panels) {
+      if (q.kind === 'code') CR.drawPanel(ctx, q.m, q.x, q.y, q.w, q.h, codeOpts(lay.code));
+      else paint(q.img, q.x, q.y, q.w, q.h, q.clip);
+    }
+  }
+  const lines = S.res.lines;
+  if (lines.length) {
+    setFont(ctx, 'headline', F.headline.size, F.headline.tracking);
+    ctx.fillStyle = V.headline.color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    const top = headlineTop(L, lines.length);
+    lines.forEach((ln, i) => ctx.fillText(ln.text, L.headline.x + ctx.measureText(ln.text).actualBoundingBoxLeft, top + capH + i * F.headline.lineHeight));
+  }
+  setFont(ctx, 'wordmark', F.wordmark.size, F.wordmark.tracking);
+  ctx.fillStyle = V.wordmark.color; ctx.textAlign = 'right';
+  ctx.fillText(V.wordmark.text, W - F.margin, F.margin + wmCapH);
+  ctx.textAlign = 'left';
+}
+let raf = 0, fadeNext = false;
+function render(fade){
+  if (fade && !reduced) fadeNext = true;
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(() => {
+    if (fadeNext) {
+      const g = ghost.getContext('2d'); g.clearRect(0, 0, ghost.width, ghost.height); g.drawImage(out, 0, 0);
+      ghost.style.transition = 'none'; ghost.style.opacity = '1';
+    }
+    draw(octx); drawOverlays(); codeSizeUI();
+    out.setAttribute('aria-label', 'Preview: ' + (S.res.lines.map(l => l.text.replace(/\u00A0/g, ' ')).join(' / ') || 'no headline'));
+    if (fadeNext) { void ghost.offsetWidth; ghost.style.transition = 'opacity .32s ease'; ghost.style.opacity = '0'; fadeNext = false; }
+  });
+}
+function drawOverlays(){
+  const W = F.canvas.width, H = F.canvas.height, L = layout(), m = F.margin, A = L.image.area;
+  const slot = $('#slot'), cut = $('#cutoff'), tw = tooWide(L, S.image), ts = tooSquare(L, S.image), bleed = !!L.image.bleedBottom;
+  slot.hidden = !!S.image; cut.hidden = !(tw || ts);
+  /* the red outline shows the frame the image should fill: the whole image area */
+  if (tw || ts) {
+    Object.assign(cut.style, { left: A.x / W * 100 + '%', top: A.y / H * 100 + '%', width: A.width / W * 100 + '%', height: (bleed ? H - A.y : A.height) / H * 100 + '%' });
+    cut.classList.toggle('bleed', bleed);
+    $('#cutofftxt').textContent = ts ? 'Too square for this layout' : useCode(S.image) ? 'Too wide for this layout' : 'Cut off: too wide for this layout';
+  }
+  Object.assign(slot.style, { left: A.x / W * 100 + '%', top: A.y / H * 100 + '%', width: A.width / W * 100 + '%', height: (bleed ? H - A.y : A.height) / H * 100 + '%' });
+  slot.classList.toggle('bleed', bleed);
+  $('#slothint').textContent = L.image.hint || '';
+  /* hover areas for each image's Replace and Remove */
+  const pct = (el, x, y, w, h) => Object.assign(el.style, { left: x / W * 100 + '%', top: y / H * 100 + '%', width: w / W * 100 + '%', height: h / H * 100 + '%' });
+  const z1 = $('#imgzone'), z2 = $('#imgzone2'), pair = pairOn(L);
+  z1.hidden = !S.image; z2.hidden = !pair;
+  $('#addpair').hidden = !(S.image && !S.image2 && L.image.pair);
+  const side = pairOn(L) ? ' the left image' : ' image';
+  $('#replace').dataset.tip = 'Replace' + side; $('#replace').setAttribute('aria-label', 'Replace' + side);
+  $('#remove').dataset.tip = 'Remove' + side; $('#remove').setAttribute('aria-label', 'Remove' + side);
+  const lay = S.image ? panelsFor(L) : null;
+  if (pair) {
+    const g = lay.container, half = (L.image.pair.gap) / 2;
+    lay.panels.forEach((q, i) => pct(i ? z2 : z1, i ? q.x - half : g.cx, g.cy, i ? g.cx + g.cw - q.x + half : q.x + q.w + half - g.cx, bleed ? H - g.cy : g.ch));
+  } else if (S.image) { const g = lay.container; pct(z1, g.cx, g.cy, g.cw, bleed ? H - g.cy : g.ch); }
+  renderCodeEditors(lay);
+  renderEditor(true);
+}
+
+/* ---------- dropdowns ---------- */
+const dds = {};
+function makeDD(key){
+  const trig = $('#dd-' + key), menu = document.createElement('div');
+  menu.className = 'menu'; menu.id = 'menu-' + key; menu.setAttribute('role', 'listbox'); menu.tabIndex = -1;
+  menu.setAttribute('aria-labelledby', 'lab-' + key);
+  document.body.appendChild(menu);
+  trig.setAttribute('aria-controls', menu.id);
+  const dd = { key, trig, menu, items: [], value: null, active: 0, open: false, onPick: null };
+  trig.addEventListener('click', () => dd.open ? closeDD(dd, true) : openDD(dd));
+  trig.addEventListener('keydown', e => { if (['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); openDD(dd); } });
+  menu.addEventListener('keydown', e => {
+    const n = dd.items.length;
+    const step = d => { let i = dd.active; for (let k = 0; k < n; k++) { i = (i + d + n) % n; if (!dd.items[i].disabled) return i; } return dd.active; };
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(dd, step(1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(dd, step(-1)); }
+    else if (e.key === 'Home') { e.preventDefault(); setActive(dd, 0); }
+    else if (e.key === 'End') { e.preventDefault(); setActive(dd, n - 1); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(dd, dd.items[dd.active].id); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeDD(dd, true); }
+    else if (e.key === 'Tab') closeDD(dd, false);
+  });
+  dds[key] = dd; return dd;
+}
+function fillDD(dd, items, value){
+  dd.items = items; dd.menu.textContent = ''; dd.menu.classList.toggle('plain', !items.some(x => x.thumb));
+  items.forEach((it, i) => {
+    const o = document.createElement('div');
+    o.className = 'opt'; o.id = `${dd.menu.id}-${i}`; o.setAttribute('role', 'option');
+    if (it.thumb) { const t = document.createElement('span'); t.className = 'thumb'; t.appendChild(it.thumb()); o.appendChild(t); }
+    const nm = document.createElement('span'); nm.className = 'opt-text'; nm.textContent = it.name;
+    if (it.desc) { const d = document.createElement('small'); d.textContent = it.desc; nm.appendChild(d); }
+    if (it.disabled) o.setAttribute('aria-disabled', 'true');
+    o.append(nm); o.insertAdjacentHTML('beforeend', ICON.tick);
+    o.addEventListener('click', () => pick(dd, it.id));
+    o.addEventListener('pointermove', () => setActive(dd, i));
+    dd.menu.appendChild(o);
+  });
+  setValue(dd, value);
+}
+function setValue(dd, id){
+  dd.value = id;
+  const it = dd.items.find(x => x.id === id) || dd.items[0];
+  dd.trig.textContent = '';
+  if (it.thumb) { const t = document.createElement('span'); t.className = 'thumb'; t.appendChild(it.thumb()); dd.trig.appendChild(t); }
+  const nm = document.createElement('span'); nm.className = 'name'; nm.id = `dd-${dd.key}-name`; nm.textContent = it.name;
+  dd.trig.append(nm); dd.trig.insertAdjacentHTML('beforeend', ICON.chev);
+  [...dd.menu.children].forEach((o, i) => o.setAttribute('aria-selected', String(dd.items[i].id === id)));
+}
+function setActive(dd, i){
+  dd.active = i;
+  [...dd.menu.children].forEach((o, j) => o.classList.toggle('active', j === i));
+  dd.menu.setAttribute('aria-activedescendant', `${dd.menu.id}-${i}`);
+}
+function placeDD(dd){
+  const r = dd.trig.getBoundingClientRect(), m = dd.menu;
+  const mw = Math.min(innerWidth - 16, Math.max(r.width, 300));
+  m.style.width = mw + 'px';
+  m.style.left = Math.max(8, Math.min(r.right > innerWidth * 0.6 ? r.right - mw : r.left, innerWidth - mw - 8)) + 'px';
+  const below = innerHeight - r.bottom, h = m.offsetHeight;
+  if (below < h + 12 && r.top > below) { m.dataset.side = 'top'; m.style.top = (r.top - h - 6) + 'px'; }
+  else { m.dataset.side = 'bottom'; m.style.top = (r.bottom + 6) + 'px'; }
+}
+function openDD(dd){
+  Object.values(dds).forEach(d => d !== dd && closeDD(d, false));
+  dd.trig.scrollIntoView({ block: 'nearest' }); placeDD(dd); dd.open = true; dd.openedAt = performance.now(); dd.menu.classList.add('open'); dd.trig.setAttribute('aria-expanded', 'true');
+  setActive(dd, Math.max(0, dd.items.findIndex(x => x.id === dd.value))); dd.menu.focus({ preventScroll: true });
+}
+function closeDD(dd, refocus){
+  if (!dd.open) return;
+  dd.open = false; dd.menu.classList.remove('open'); dd.trig.setAttribute('aria-expanded', 'false');
+  if (refocus) dd.trig.focus({ preventScroll: true });
+}
+function pick(dd, id){ const it = dd.items.find(x => x.id === id); if (it && it.disabled) return; closeDD(dd, true); if (id !== dd.value) { setValue(dd, id); dd.onPick && dd.onPick(id); } }
+document.addEventListener('pointerdown', e => { Object.values(dds).forEach(d => { if (d.open && !d.menu.contains(e.target) && !d.trig.contains(e.target)) closeDD(d, false); }); });
+addEventListener('resize', () => Object.values(dds).forEach(d => closeDD(d, false)));
+document.addEventListener('scroll', e => { Object.values(dds).forEach(d => { if (d.open && !d.menu.contains(e.target) && performance.now() - d.openedAt > 250) closeDD(d, false); }); }, true);
+
+/* thumbnails drawn from the same data the canvas uses */
+function layoutThumb(L){
+  const W = F.canvas.width, H = F.canvas.height, bg = bgDef(), A = L.image.area, n = Math.min(3, Math.max(...L.lines));
+  const top = headlineTop(L, n), lens = [0.78, 0.95, 0.62];
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('preserveAspectRatio', 'none');
+  const gid = 'g' + Math.random().toString(36).slice(2, 8);
+  let s = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">${bg.swatch.map((c, i) => `<stop offset="${i / (bg.swatch.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient></defs><rect width="${W}" height="${H}" fill="url(#${gid})"/>`;
+  s += `<rect x="${A.x}" y="${A.y}" width="${A.width}" height="${L.image.bleedBottom ? A.height + 60 : A.height}" rx="40" fill="${V.imageContainer.color}"/>`;
+  for (let i = 0; i < n; i++) s += `<rect x="${L.headline.x}" y="${top + i * F.headline.lineHeight}" width="${headlineMax(L) * lens[i]}" height="${capH}" rx="10" fill="${V.headline.color}"/>`;
+  s += `<rect x="${W - F.margin - 160}" y="${F.margin}" width="160" height="${wmCapH}" rx="6" fill="${V.wordmark.color}" opacity=".8"/>`;
+  svg.innerHTML = s; return svg;
+}
+const fillLayouts = () => fillDD(dds.layout, F.layouts.map(L => ({ id: L.id, name: L.name, desc: L.description, thumb: () => layoutThumb(L) })), S.layout);
+
+/* ---------- swatches: color and texture, one click each ---------- */
+function swatchGroup(box, items, paint, onPick){
+  box.textContent = '';
+  for (const it of items) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'sw'; b.dataset.id = it.id; b.dataset.tip = it.name;
+    b.setAttribute('role', 'radio'); b.setAttribute('aria-label', it.name);
+    paint(b, it); b.addEventListener('click', () => onPick(it.id));
+    box.appendChild(b);
+  }
+  box.onkeydown = e => {
+    const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+    if (!(e.key in keys)) return;
+    e.preventDefault();
+    const bs = [...box.children], i = bs.indexOf(document.activeElement), next = bs[(i + keys[e.key] + bs.length) % bs.length];
+    next.focus(); onPick(next.dataset.id);
+  };
+}
+function markSwatch(box, id){ for (const b of box.children) { const on = b.dataset.id === id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; } }
+function paintTexture(b, t){   /* a small patch of the texture on the current color; picks a busy patch so it reads at swatch size */
+  const W = 120, H = 80, bg = bgDef(), fn = window.BrandTextures && window.BrandTextures[t.id], sc = t.swatchScale || 1.4;   /* (a texture can set its own scale for the swatch) */
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  const base = () => { const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, bg.swatch[0]); g.addColorStop(1, bg.swatch[1]); x.globalAlpha = 1; x.fillStyle = g; x.fillRect(0, 0, W, H); };
+  let best = null;
+  for (let i = 0; fn && i < 6; i++) {
+    base(); x.save(); fn(x, { width: W, height: H, tint: bg.textureTint, seed: S.seed + i * 17, scale: sc, p: t }); x.restore();
+    const d = x.getImageData(0, 0, W, H).data; let ink = 0;
+    for (let j = 0; j < d.length; j += 16) ink += d[j] + d[j + 1] + d[j + 2];
+    if (!best || ink > best.ink) best = { ink, seed: S.seed + i * 17 };
+  }
+  base(); if (fn) { x.save(); fn(x, { width: W, height: H, tint: bg.textureTint, seed: best.seed, scale: sc, p: t }); x.restore(); }
+  b.textContent = ''; b.appendChild(c);
+}
+function buildSwatches(){
+  swatchGroup($('#colors'), V.backgrounds, (b, bg) => { b.style.setProperty('--c', bg.swatchColor); b.innerHTML = '<i></i>'; }, chooseBg);
+  swatchGroup($('#textures'), V.textures, paintTexture, chooseTex);
+  markSwatch($('#colors'), S.bg); markSwatch($('#textures'), S.tex); texTips(); textureRing();
+}
+const textureRing = () => $('#textures').style.setProperty('--ring', bgDef().swatchColor);
+function refreshMenus(){ fillLayouts(); buildSwatches(); }
+
+/* names on hover, kept outside the toolbar so they're never clipped */
+const tip = document.createElement('div'); tip.className = 'tip'; tip.setAttribute('aria-hidden', 'true'); document.body.appendChild(tip);
+function showTip(el){
+  tip.textContent = el.dataset.tip;
+  const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  const top = r.top - h - 10 > 4 ? r.top - h - 10 : r.bottom + 10;
+  tip.style.transform = `translate(${Math.round(Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)))}px, ${Math.round(top)}px)`;
+  tip.classList.add('on');
+}
+const hideTip = () => tip.classList.remove('on');
+document.addEventListener('pointerover', e => { const el = e.target.closest && e.target.closest('[data-tip]'); el ? showTip(el) : hideTip(); });
+document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('[data-tip]'); el && el.matches(':focus-visible') ? showTip(el) : hideTip(); });
+document.addEventListener('focusout', hideTip);
+addEventListener('scroll', hideTip, true);
+
+/* ---------- headline UI ---------- */
+const plural = n => `${n} line${n === 1 ? '' : 's'}`;
+function linesLabel(L){ return L.lines.length > 1 ? `${Math.min(...L.lines)} to ${Math.max(...L.lines)} lines` : plural(L.lines[0]); }
+function altLayout(text, cur){
+  const ok = F.layouts.filter(l => l.id !== cur.id).map(l => ({ l, r: breakHeadline(text, l) })).filter(x => x.r.status === 'ok' || x.r.status === 'widow');
+  return (ok.find(x => x.l.image.suits === cur.image.suits) || ok[0] || {}).l;
+}
+function setStatus(kind, msg, alt){
+  const el = $('#status'); el.className = 'status ' + kind; el.innerHTML = ({ ok: ICON.ok, info: ICON.edit, warn: ICON.warn, bad: ICON.bad })[kind] || ICON.warn;
+  const sp = document.createElement('span'); sp.textContent = msg; el.appendChild(sp);
+  if (alt) { const b = document.createElement('button'); b.className = 'link'; b.textContent = `Switch to ${alt.name}`; b.onclick = () => chooseLayout(alt.id); sp.append(' '); sp.appendChild(b); }
+}
+function updateHeadline(){
+  const L = layout();
+  S.res = breakHeadline(S.text, L);
+  const len = tidy(S.text).length;
+  $('#count').textContent = `${len} / ${L.charLimit}`; $('#count').classList.toggle('over', len > L.charLimit);
+  const r = S.res;
+  if (S.text === SAMPLE_TEXT && document.activeElement !== ed) setStatus('info', 'This is a sample headline. Click it on the image to write your own.');
+  else if (r.status === 'empty') setStatus('warn', 'Add a headline to export.');
+  else if (r.status === 'too-long') setStatus('bad', r.extendedTried ? `Too long for ${linesLabel(L)}, even using column ${r.extendedTried}. Shorten it.` : `Too long for ${linesLabel(L)}. Shorten it.`, altLayout(S.text, L));
+  else if (r.status === 'too-short') setStatus('bad', `Too short to fill ${linesLabel(L)}. Add a few words.`, altLayout(S.text, L));
+  else if (r.status === 'widow') setStatus('warn', 'The last line is a single word. Try rewording.');
+  else if (r.fragment) {
+    const fewer = F.layouts.find(l => l.id !== L.id && l.image.suits === L.image.suits && Math.max(...l.lines) < Math.max(...L.lines) && breakHeadline(S.text, l).status === 'ok');
+    if (fewer) setStatus('warn', `Short for ${linesLabel(L)}, so one line is a fragment.`, fewer);
+    else setStatus('ok', `Fits on ${plural(r.lines.length)}${r.lines.length > 1 ? ' with no widow' : ''}.`);
+  }
+  else if (r.extended) setStatus('ok', `Fits on ${plural(r.lines.length)} by using column ${r.extended}, the exception for long titles.`);
+  else setStatus('ok', `Fits on ${plural(r.lines.length)}${r.lines.length > 1 ? ' with no widow' : ''}.`);
+  if (S.image) imageNote();
+  updateActions();
+}
+/* ---------- headline editor: type straight onto the image ----------
+   S.text is the source of truth. The editor shows the lines the engine chose, in invisible
+   type laid over the canvas, so the caret and selection land on the drawn headline. Every
+   edit is applied to S.text (one line), then the lines are broken again. Extra spaces are
+   kept while typing, so the caret never jumps, and tidied when the editor is left. */
+const ed = $('#hledit'), layer = $('#hllayer'), proof = $('#proof');
+let composing = false;
+function norm(str, pos){   /* one line, no leading space; maps offsets */
+  const lead = str.match(/^\s*/)[0].length;
+  return { text: str.slice(lead).replace(/\s/g, ' '), pos: pos.map(p => Math.max(0, Math.min(str.length, p) - lead)) };
+}
+const tidy = t => t.replace(/\s+/g, ' ').trim();
+function segments(){   /* the slice of S.text on each drawn line; the one space before a line's first word belongs to neither */
+  const t = S.text, starts = [...t.matchAll(/\S+/g)].map(m => m.index), lines = S.res.lines;
+  if (!lines.length || !starts.length) return [[0, t.length]];
+  const first = []; let w = 0;
+  for (const ln of lines) { first.push(w); w += ln.text.split(/[ \u00A0]/).length; }
+  return first.map((fw, i) => [i ? starts[fw] : 0, i < first.length - 1 ? starts[first[i + 1]] - 1 : t.length]);
+}
+function renderEditor(keepSel){
+  if (!F) return;
+  const k = proof.clientWidth / F.canvas.width; if (!k) return;
+  const L = layout(), H = F.headline, focused = document.activeElement === ed;
+  const sel = keepSel && focused && !composing ? domRead() : null;
+  layer.style.width = F.canvas.width + 'px'; layer.style.height = F.canvas.height + 'px';
+  layer.style.transform = `scale(${k})`; layer.style.setProperty('--k', k);
+  if (!composing) {
+    const texts = segments().map(([a, b]) => S.text.slice(a, b)), kids = ed.children;
+    if (kids.length !== texts.length || texts.some((t, i) => kids[i].textContent !== t || (!t) !== !!kids[i].querySelector('br'))) {
+      ed.textContent = '';
+      for (const t of texts) { const d = document.createElement('div'); d.className = 'ln'; if (t) d.textContent = t; else d.appendChild(document.createElement('br')); ed.appendChild(d); }
+    }
+  }
+  ed.classList.toggle('empty', !S.text);
+  setFont(meas, 'headline', H.size, H.tracking);
+  const m = meas.measureText('Hg'), A = m.fontBoundingBoxAscent || H.size * 0.95, D = m.fontBoundingBoxDescent || H.size * 0.24;
+  const top = headlineTop(L, Math.max(1, S.res.lines.length)) + capH - ((H.lineHeight - A - D) / 2 + A);
+  Object.assign(ed.style, { left: L.headline.x + 'px', top: top + 'px', width: (S.res.maxW || headlineMax(L)) + 'px', fontSize: H.size + 'px', lineHeight: H.lineHeight + 'px', letterSpacing: (H.tracking || 0) + 'px', fontWeight: V.fonts.headline.weight });
+  [...ed.children].forEach((d, i) => { const ln = S.res.lines[i]; d.style.marginLeft = ln ? meas.measureText(ln.text).actualBoundingBoxLeft + 'px' : '0'; });
+  if (sel && sel.a != null) setSel(sel.a, sel.f);
+}
+/* DOM point <-> offset in S.text */
+function domRead(){
+  const kids = [...ed.childNodes], texts = kids.map(n => n.textContent), starts = [];
+  let pos = 0; texts.forEach(t => { starts.push(pos); pos += t.length + 1; });
+  const text = texts.join(' ');
+  const at = (n, o) => {
+    if (!n || !ed.contains(n)) return null;
+    if (n === ed) return o < kids.length ? starts[o] : text.length;
+    let c = n; while (c.parentNode !== ed) c = c.parentNode;
+    const r = document.createRange(); r.setStart(c, 0); r.setEnd(n, o);
+    return starts[kids.indexOf(c)] + r.toString().length;
+  };
+  const sl = getSelection();
+  return { text, at, a: sl.rangeCount ? at(sl.anchorNode, sl.anchorOffset) : null, f: sl.rangeCount ? at(sl.focusNode, sl.focusOffset) : null };
+}
+function domPoint(p){
+  const segs = segments(), kids = ed.children;
+  let i = segs.findIndex(([a, b]) => p >= a && p <= b); if (i < 0) i = p <= 0 ? 0 : segs.length - 1;
+  const d = kids[i]; if (!d) return [ed, 0];
+  const tn = d.firstChild && d.firstChild.nodeType === 3 ? d.firstChild : null;
+  return tn ? [tn, Math.max(0, Math.min(tn.length, p - segs[i][0]))] : [d, 0];
+}
+function setSel(a, f){
+  const [an, ao] = domPoint(a), [fn, fo] = domPoint(f == null ? a : f);
+  try { getSelection().setBaseAndExtent(an, ao, fn, fo); } catch (e) {}
+}
+/* edits, with an undo history of their own */
+const hist = { undo: [], redo: [], kind: '', at: 0 };
+function snap(){ const c = domRead(); return { text: S.text, a: c.a ?? S.text.length, f: c.f ?? S.text.length }; }
+function commitText(){ updateHeadline(); render(false); save(); }
+function apply(text, a, f){ S.text = text; commitText(); renderEditor(false); setSel(a, f); }
+function edit(a, b, ins, kind){
+  const now = performance.now();
+  if (!(kind === 'type' && hist.kind === 'type' && now - hist.at < 1200)) { hist.undo.push(snap()); if (hist.undo.length > 200) hist.undo.shift(); }
+  hist.redo.length = 0; hist.kind = kind; hist.at = now;
+  ins = (ins || '').replace(/\s+/g, ' ');
+  const n = norm(S.text.slice(0, a) + ins + S.text.slice(b), [a + ins.length]);
+  apply(n.text, n.pos[0], n.pos[0]);
+}
+function undo(){ const st = hist.undo.pop(); if (!st) return; hist.redo.push(snap()); hist.kind = ''; apply(st.text, st.a, st.f); }
+function redo(){ const st = hist.redo.pop(); if (!st) return; hist.undo.push(snap()); hist.kind = ''; apply(st.text, st.a, st.f); }
+function resync(){   /* the browser changed the text itself (IME, autocorrect): read it back */
+  const c = domRead(), n = norm(c.text, [c.a ?? c.text.length, c.f ?? c.text.length]);
+  S.text = n.text; commitText(); renderEditor(false); setSel(n.pos[0], n.pos[1]);
+}
+const wordBack = p => { let i = p; while (i > 0 && S.text[i - 1] === ' ') i--; while (i > 0 && S.text[i - 1] !== ' ') i--; return i; };
+const wordFwd = p => { let i = p; while (i < S.text.length && S.text[i] === ' ') i++; while (i < S.text.length && S.text[i] !== ' ') i++; return i; };
+ed.addEventListener('beforeinput', e => {
+  const t = e.inputType;
+  if (composing || t === 'insertCompositionText') return;
+  e.preventDefault();
+  const c = domRead(), rng = e.getTargetRanges ? e.getTargetRanges()[0] : null;
+  let a = Math.min(c.a ?? S.text.length, c.f ?? S.text.length), b = Math.max(c.a ?? S.text.length, c.f ?? S.text.length);
+  if (rng) { const ra = c.at(rng.startContainer, rng.startOffset), rb = c.at(rng.endContainer, rng.endOffset); if (ra != null && rb != null) { a = Math.min(ra, rb); b = Math.max(ra, rb); } }
+  if (t.startsWith('insert') && t !== 'insertParagraph' && t !== 'insertLineBreak') {
+    const data = e.data ?? (e.dataTransfer ? e.dataTransfer.getData('text/plain') : '');
+    if (data) edit(a, b, data, t === 'insertText' && !/\s/.test(data) ? 'type' : 'other');
+  } else if (t.startsWith('delete')) {
+    if (a === b) {
+      const back = /Backward/.test(t), word = /Word/.test(t), line = /Line/.test(t);
+      if (back) a = line ? 0 : word ? wordBack(a) : Math.max(0, a - 1);
+      else b = line ? S.text.length : word ? wordFwd(b) : Math.min(S.text.length, b + 1);
+    }
+    if (a !== b) edit(a, b, '', 'delete');
+  }
+  else if (t === 'historyUndo') undo();
+  else if (t === 'historyRedo') redo();
+  else if (t === 'insertParagraph' || t === 'insertLineBreak') ed.blur();
+});
+ed.addEventListener('input', () => { if (composing) { const n = norm(domRead().text, []); S.text = n.text; updateHeadline(); render(false); } else resync(); });
+ed.addEventListener('compositionstart', () => { composing = true; hist.undo.push(snap()); hist.redo.length = 0; hist.kind = ''; });
+ed.addEventListener('compositionend', () => { composing = false; resync(); });
+ed.addEventListener('keydown', e => {
+  if (e.isComposing) return;
+  const mod = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
+  if (mod && !e.altKey && key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if (mod && key === 'y') { e.preventDefault(); redo(); }
+  else if (mod && ['b', 'i', 'u'].includes(key)) e.preventDefault();
+  else if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); ed.blur(); }
+});
+const selected = () => { const c = domRead(); return [Math.min(c.a ?? 0, c.f ?? 0), Math.max(c.a ?? 0, c.f ?? 0)]; };
+ed.addEventListener('copy', e => { const [a, b] = selected(); if (a === b) return; e.preventDefault(); e.clipboardData.setData('text/plain', S.text.slice(a, b)); });
+ed.addEventListener('cut', e => { const [a, b] = selected(); if (a === b) return; e.preventDefault(); e.clipboardData.setData('text/plain', S.text.slice(a, b)); edit(a, b, '', 'delete'); });
+ed.addEventListener('paste', e => {
+  const cd = e.clipboardData; if (!cd || [...cd.items].some(i => i.kind === 'file' && i.type.startsWith('image/'))) return;   /* images go to the image area */
+  e.preventDefault(); const [a, b] = selected(); edit(a, b, cd.getData('text/plain'), 'other');
+});
+ed.addEventListener('dragstart', e => e.preventDefault());
+ed.addEventListener('focus', () => updateHeadline());
+ed.addEventListener('blur', () => {
+  if (S.text !== tidy(S.text)) { S.text = tidy(S.text); commitText(); renderEditor(false); }
+  else updateHeadline();
+  hist.kind = '';
+});
+new ResizeObserver(() => { renderEditor(true); if (F) renderCodeEditors(S.image ? panelsFor(layout()) : null); }).observe(proof);
+
+/* ---------- image ---------- */
+/* an image by its file name (a long one shortened in the middle, keeping its ending) */
+function fileName(img){
+  const n = img && img.name && img.name !== 'Pasted image' ? img.name : '';
+  if (!n) return 'the pasted image';
+  return n.length > 40 ? n.slice(0, 26) + '…' + n.slice(-12) : n;
+}
+function imageNote(){   /* one line under the canvas, only when there's something to know */
+  const el = $('#imgnote'), L = layout(); el.hidden = true; el.textContent = '';
+  if (!S.image) return;
+  const sp = document.createElement('span');
+  const add = (txt, alt) => { if (sp.childNodes.length) sp.append(' '); sp.append(txt);
+    if (alt) { const b = document.createElement('button'); b.className = 'link'; b.textContent = `Switch to ${alt.name}`; b.onclick = () => chooseLayout(alt.id); sp.append(' ', b); } };
+  let kind = '';
+  const sq = F.layouts.find(l => l.image.suits === 'square'), pairLayout = F.layouts.find(l => l.image.pair);
+  const dark = [S.image, S.image2].filter(i => i && darkActive(i) && !useCode(i));
+  /* code screenshots: what the reader is doing comes first */
+  const shown = (pairOn(L) ? [S.image, S.image2] : [S.image]).filter(i => i && i.code), name = fileName;
+  const errImg = shown.find(i => i.code.state === 'error'), busy = shown.find(i => i.code.state === 'reading'), check = shown.find(i => i.code.state === 'checking');
+  if (busy || check) {
+    const st = busy && busy.code.step;
+    sp.append(!busy ? 'Checking whether the image is code.' : typeof st === 'number' ? `Reading the code in ${name(busy)}: ${st}%` : 'Getting the text reader ready. The first time takes a few seconds.');
+    el.className = 'status info'; el.innerHTML = ICON.image; el.appendChild(sp); el.hidden = false; return;
+  }
+  if (errImg) {
+    add(CODE_ERR[errImg.code.err] || `The code in ${name(errImg)} could not be read, so the screenshot is used as is.`);
+    const rb = document.createElement('button'); rb.className = 'link'; rb.textContent = 'Try again'; rb.onclick = () => startCode(errImg); sp.append(' ', rb);
+    el.className = 'status warn'; el.innerHTML = ICON.warn; el.appendChild(sp); el.hidden = false; return;
+  }
+  const shape = (tooSquare(L, S.image) && 'square') || (tooWide(L, S.image) && 'wide');
+  if (shape) {
+    const what = useCode(S.image) ? 'This code is' : 'This image is', other = shape === 'square' ? sq : (F.layouts.filter(l => l.image.suits === 'wide').find(l => ['ok', 'widow'].includes(breakHeadline(S.text, l).status)) || F.layouts.find(l => l.image.suits === 'wide'));
+    const r = L.image.minRatio, times = r === 2 ? 'twice' : `${r} times`;
+    add(shape === 'square' ? `${what} too square for ${L.name}, which needs ${useCode(S.image) ? 'code' : 'images'} at least ${times} as wide as ${useCode(S.image) ? 'it is' : 'they are'} tall. Use ${other.name}, or a wider ${useCode(S.image) ? 'screenshot' : 'image'}.`
+      : useCode(S.image) ? `${what} too wide for ${L.name}, so it can't be exported. Use ${other.name}.` : `${what} too wide for ${L.name}, so it's cut off and can't be exported. Use ${other.name} or a different image.`, other);
+    el.className = 'status bad'; el.innerHTML = ICON.bad; el.appendChild(sp); el.hidden = false; return;
+  }
+  if (codeTooLong(L)) {
+    const fits = F.layouts.find(l => l.id !== L.id && !codeTooLong(l) && !tooWide(l, S.image) && !tooSquare(l, S.image));
+    add(`Some lines are too long for ${L.name} at the smallest text size, so they would be cut off. Click the code to shorten them${fits ? ', or' : '.'}`, fits);
+    el.className = 'status bad'; el.innerHTML = ICON.bad; el.appendChild(sp); el.hidden = false; return;
+  }
+  if (shown.some(useCode)) {
+    sp.append(`Code redrawn from ${shown.filter(useCode).map(name).join(' and ')}. Click the code to fix anything that was misread.`);
+    el.className = 'status info'; el.innerHTML = ICON.edit; el.appendChild(sp); el.hidden = false; return;
+  }
+  if (!pairOn(L)) {
+    const g = imageGeom(L, S.image);
+    if (S.image2 && !L.image.pair) { kind = 'warn'; add(`${L.name} shows one image. Your second image is kept for ${pairLayout.name}.`, pairLayout); }
+    if (g.scale > 1.15) { kind = 'warn'; add(`It's enlarged to ${Math.round(g.scale * 100)}% and may look soft. Use one at least ${g.dw} px wide.`); }
+  }
+  if (!kind && dark.length) { kind = 'info'; add(dark.some(i => i.kind === 'invert') ? (dark.length > 1 ? 'Images converted to dark mode to match the container.' : 'Image converted to dark mode to match the container.') : 'Image background matched to the container color.'); }
+  if (!kind) return;
+  el.className = 'status ' + kind; el.innerHTML = kind === 'info' ? ICON.image : kind === 'bad' ? ICON.bad : ICON.warn; el.appendChild(sp); el.hidden = false;
+}
+/* ---------- dark mode for charts and diagrams ----------
+   Light, flat images: lightness is flipped in OKLab while hue is kept, so pale fills turn into
+   dark tinted fills and dark lines and text turn bright. The background lands exactly on the
+   container color. Dark images: the background is moved onto the container color, and the
+   other dark surfaces move with it so the difference between them is kept. */
+const toLin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+const toSrgb = c => Math.round(255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)));
+function toLab(r, g, b){
+  r = toLin(r); g = toLin(g); b = toLin(b);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+}
+function fromLab(L, a, b){
+  for (let i = 0, k = 1; i < 7; i++, k *= 0.8) {
+    const l = Math.pow(L + 0.3963377774 * a * k + 0.2158037573 * b * k, 3), m = Math.pow(L - 0.1055613458 * a * k - 0.0638541728 * b * k, 3), s = Math.pow(L - 0.0894841775 * a * k - 1.2914855480 * b * k, 3);
+    const rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193872 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
+    if (i === 6 || rgb.every(c => c >= -0.002 && c <= 1.002)) return rgb.map(toSrgb);
+  }
+}
+const hexRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+function analyzeImage(src, w, h){
+  const sc = Math.min(1, 400 / Math.max(w, h)), cw = Math.max(4, Math.round(w * sc)), ch = Math.max(4, Math.round(h * sc));
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, cw, ch);
+  const d = x.getImageData(0, 0, cw, ch).data, buckets = new Map();
+  let total = 0, clear = 0;
+  const add = (px, py) => {
+    const i = (py * cw + px) * 4; total++;
+    if (d[i + 3] < 20) { clear++; return; }
+    const k = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4), e = buckets.get(k) || { n: 0, r: 0, g: 0, b: 0 };
+    e.n++; e.r += d[i]; e.g += d[i + 1]; e.b += d[i + 2]; buckets.set(k, e);
+  };
+  for (let px = 0; px < cw; px++) { add(px, 1); add(px, ch - 2); }
+  for (let py = 0; py < ch; py++) { add(1, py); add(cw - 2, py); }
+  if (clear / total > 0.3) return { bg: [255, 255, 255], flat: true, clear: true };
+  let best = null; for (const e of buckets.values()) if (!best || e.n > best.n) best = e;
+  return { bg: [best.r / best.n, best.g / best.n, best.b / best.n].map(Math.round), flat: best.n / (total - clear) > 0.4, clear: false };
+}
+function darkKind(info){
+  if (!info || !info.flat) return null;
+  const T = toLab(...hexRgb(V.imageContainer.color)), B = toLab(...info.bg);
+  if (B[0] > 0.6) return 'invert';
+  if (B[0] < 0.4 && Math.hypot(B[0] - T[0], B[1] - T[1], B[2] - T[2]) > 0.012) return 'match';
+  return null;
+}
+function convertImage(img){
+  const D = V.imageDarkMode, kind = img.kind, sc = Math.min(1, 2400 / Math.max(img.w, img.h));
+  const w = Math.round(img.w * sc), h = Math.round(img.h * sc), c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  if (img.info.clear) { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); }
+  x.imageSmoothingQuality = 'high'; x.drawImage(img.src, 0, 0, w, h);
+  const id = x.getImageData(0, 0, w, h), d = id.data, cache = new Map();
+  const T = toLab(...hexRgb(V.imageContainer.color)), B = toLab(...img.info.bg);
+  const ref = [T[0], B[1] * (D.chroma + D.darkTint), B[2] * (D.chroma + D.darkTint)], R = D.snapRadius.invert;
+  const map = (r, g, b) => {
+    let [L, a, bb] = toLab(r, g, b);
+    if (kind === 'match') {   /* dark images: the background lands exactly on the container color and nearby
+                                 surfaces move with it, so the steps between panels stay; bright text is untouched */
+      const w0 = Math.max(0, 1 - Math.abs(L - B[0]) / D.matchFalloff), w = w0 * w0 * (3 - 2 * w0);
+      return fromLab(Math.max(0, L + (T[0] - B[0]) * w), a + (T[1] - B[1]) * w, bb + (T[2] - B[2]) * w);
+    }
+    if (kind === 'invert') {
+      const t = Math.min(1, Math.max(0, (B[0] - L) / B[0]));
+      const k = D.chroma + D.darkTint * (1 - t) * (1 - t);   /* darker results get more color so fills read as tinted */
+      L = T[0] + (D.maxLightness - T[0]) * Math.pow(t, D.gamma); a *= k; bb *= k;
+    }
+    const dist = Math.hypot(L - ref[0], a - ref[1], bb - ref[2]), core = R * 0.4;
+    const wgt = dist <= core ? 1 : Math.max(0, 1 - (dist - core) / (R - core));   /* near-background pixels land exactly on the container color */
+    if (wgt) { L += (T[0] - ref[0]) * wgt; a += (T[1] - ref[1]) * wgt; bb += (T[2] - ref[2]) * wgt; }
+    return fromLab(L, a, bb);
+  };
+  for (let i = 0; i < d.length; i += 4) {
+    if (!img.info.clear && d[i + 3] === 0) continue;
+    const k = d[i] << 16 | d[i + 1] << 8 | d[i + 2];
+    let v = cache.get(k); if (!v) { v = map(d[i], d[i + 1], d[i + 2]); cache.set(k, v); }
+    d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2]; if (img.info.clear) d[i + 3] = 255;
+  }
+  x.putImageData(id, 0, 0);
+  return c;
+}
+/* each layout lists which images it converts: light (flip to dark) and/or dark (match the background) */
+const darkFor = (L, img) => !!(img && img.kind && (L.image.darkMode || []).includes(img.kind === 'invert' ? 'light' : 'dark'));
+const darkActive = img => !!(img && img.dark && darkFor(layout(), img));
+function ensureConv(){ for (const img of [S.image, S.image2]) if (darkActive(img) && !img.conv) img.conv = convertImage(img); }
+function updateImageUI(){ ensureConv(); imageNote(); if (F) updateActions(); }
+function prepImage(img){
+  img.info = analyzeImage(img.src, img.w, img.h);
+  img.kind = darkKind(img.info);
+  const D = V.imageDarkMode;
+  img.dark = !img.kind ? false : !D.allowOff ? true : img.kind === 'invert' ? D.lightImages : D.darkImages;
+  return img;
+}
+/* slot 1 is the only image or the left one; slot 2 is the right one in a side-by-side */
+function setImage(img, slot = 1){
+  const key = slot === 2 ? 'image2' : 'image';
+  if (S[key]) { if (S[key].url) URL.revokeObjectURL(S[key].url); stopCode(S[key]); }
+  S[key] = img ? prepImage(img) : null;
+  if (!S.image && S.image2) { S.image = S.image2; S.image2 = null; }   /* removing the left image moves the right one over */
+  codeUI(); updateImageUI(); render(true);
+}
+function loadFile(file){
+  return new Promise(res => {
+    if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type)) { toast('Use a PNG, JPG or WebP image.'); return res(null); }
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => res({ src: im, w: im.naturalWidth, h: im.naturalHeight, name: file.name || 'Pasted image', url, file });
+    im.onerror = () => { URL.revokeObjectURL(url); toast('That image could not be read.'); res(null); };
+    im.src = url;
+  });
+}
+/* one file fills the target slot; two files at once make a side by side (where the layout allows it) */
+async function useFiles(files, slot = 1){
+  files = [...files].filter(f => f && f.type && f.type.startsWith('image/')).slice(0, 2);
+  if (!files.length) { toast('Use a PNG, JPG or WebP image.'); return; }
+  const imgs = (await Promise.all(files.map(loadFile))).filter(Boolean);
+  if (!imgs.length) return;
+  if (imgs.length === 2) {
+    for (const k of ['image', 'image2']) if (S[k]) { if (S[k].url) URL.revokeObjectURL(S[k].url); stopCode(S[k]); }
+    S.image = prepImage(imgs[0]); S.image2 = prepImage(imgs[1]);
+    if (!layout().image.pair) toast(`${layout().name} shows one image. Switch to ${F.layouts.find(l => l.image.pair).name} for side by side.`);
+    codeUI(); updateImageUI(); render(true);
+  } else setImage(imgs[0], slot);
+}
+let fileSlot = 1;
+function pickFile(slot){ fileSlot = slot; $('#file').multiple = slot === 1 && !S.image && !!layout().image.pair; $('#file').click(); }
+$('#slot').addEventListener('click', () => pickFile(1));
+$('#slot').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickFile(1); } });
+$('#replace').addEventListener('click', () => pickFile(1));
+$('#replace2').addEventListener('click', () => pickFile(2));
+$('#addpair').addEventListener('click', () => { hideTip(); pickFile(2); });
+$('#remove').addEventListener('click', () => { hideTip(); setImage(null, 1); requestAnimationFrame(() => (S.image ? $('#replace') : $('#slot')).focus({ preventScroll: true })); });
+$('#remove2').addEventListener('click', () => { hideTip(); setImage(null, 2); requestAnimationFrame(() => $('#replace').focus({ preventScroll: true })); });
+$('#file').addEventListener('change', e => { useFiles(e.target.files, fileSlot); e.target.value = ''; });
+let dragDepth = 0;
+addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { dragDepth++; document.body.classList.add('dragging'); } });
+addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.body.classList.remove('dragging'); });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => {
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
+  const files = e.dataTransfer?.files; if (!files || !files.length) return;
+  /* one image dropped on the right image of a side by side replaces that one */
+  const r2 = $('#imgzone2').getBoundingClientRect(), onRight = !$('#imgzone2').hidden && e.clientX >= r2.left && e.clientX <= r2.right && e.clientY >= r2.top && e.clientY <= r2.bottom;
+  useFiles(files, onRight ? 2 : 1);
+});
+document.addEventListener('paste', e => { const it = [...(e.clipboardData?.items || [])].find(i => i.kind === 'file' && i.type.startsWith('image/')); if (it) { e.preventDefault(); useFiles([it.getAsFile()], 1); } });
+
+
+/* ---------- code screenshots ----------
+   When someone clicks Redraw as code on an image, the code in it is read on their own computer
+   (system/ocr.js, no Claude and nothing sent anywhere), with its highlights: removed and added
+   lines and text, crossed-out text, ghost text, the cursor and suggestion boxes. The image area
+   shows it redrawn by the restyler (system/code.js), on the container color. Misread characters
+   are fixed by typing right on the redrawn code. */
+const CR = window.CodeRestyler, OCR = window.CodeOCR;
+let codeFreeze = null, codeAnim = null;
+const CODE_ERR = { load_failed: 'The text reader could not be downloaded, so the screenshot is used as is.',
+  start_failed: 'The text reader could not start, so the screenshot is used as is.', timeout: 'The text reader took too long, so the screenshot is used as is.',
+  empty: 'No code was found in the screenshot. Try a tighter crop of the code.', failed: 'The code could not be read, so the screenshot is used as is.' };
+const codeReady = img => !!(img && img.code && img.code.state === 'ready');
+const useCode = img => codeReady(img) && S.codeView === 'code';
+const codeBusy = () => [S.image, S.image2].some(i => i && i.code && (i.code.state === 'checking' || i.code.state === 'reading'));
+const slotOf = img => img === S.image2 ? 2 : 1;
+const codePalette = () => CR.palette({ s: S.code.suggestion, r: S.code.removal, strike: S.code.strike, addText: S.code.addText, names: S.code.names }, { win: V.imageContainer.color, border: V.code.panelBorder });
+const codeOpts = fit => Object.assign({ P: codePalette(), font: V.code.font, lineNums: true, dim: false }, fit);
+
+function stopCode(img){ if (img && img.code && img.code.ctl) img.code.ctl.abort(); }
+async function startCode(img){
+  if (!OCR || !img || !img.src) return;
+  const ctl = new AbortController(), live = () => (img === S.image || img === S.image2) && img.code && img.code.ctl === ctl;
+  img.code = { state: 'reading', ctl, step: 'load' }; codeUI();
+  try {
+    const doc = await OCR.read(img.src, img.w, img.h, m => {
+      if (!live() || !m) return;
+      const step = m.status === 'recognizing text' ? Math.round((m.progress || 0) * 100) : 'load';
+      if (step !== img.code.step) { img.code.step = step; imageNote(); }
+    });
+    if (!live()) return;
+    if (!doc.rows.some(r => r.segs.length)) throw { code: 'empty' };
+    /* crossed-out text in the screenshot: cross it out in the redraw too */
+    delete doc.strike;
+    img.code = { state: 'ready', doc, undo: [], redo: [] }; S.codeView = 'code';
+  } catch (e) {
+    if (!live()) return;
+    img.code = { state: 'error', err: (e && CODE_ERR[e.code]) ? e.code : 'failed' };
+  }
+  codeUI(); render(true);
+}
+
+/* the code's line height: the one someone picked, or the standard one for one or two panels */
+const CODE_SIZE = { step: 1, max: 40 }, CODE_LH = { step: 0.1, max: 2.6 };
+/* the smallest text size and line height, for one screenshot or two side by side (values.json) */
+const codeMin = pair => V.code.fontSize.min[pair ? 'pair' : 'single'], codeLHMin = pair => V.code.lineSpacing.min[pair ? 'pair' : 'single'];
+const codeLH = pair => Math.max(codeLHMin(pair), S.code.lh || V.code.lineSpacing[pair ? 'pair' : 'single']);
+/* where each image goes; code panels share one font size, fitted to the panel width */
+function codeFit(items, availW, availH, pair){
+  const r = CR.monoRatio(V.code.font), kind = pair ? 'pair' : 'single', LH = codeAnim ? codeAnim.LH : codeLH(pair);
+  const digits = Math.max(...items.map(q => q.m.digits)), anyMark = items.some(q => q.m.vis.some(v => v.mark)), gU = 1.2 + digits * r + 2.45;
+  /* the size someone picked, or the standard one; smaller only when the code wouldn't fit */
+  const want = Math.max(codeMin(pair), S.code.size || V.code.fontSize[kind]);
+  let cap = CODE_SIZE.max;
+  for (const q of items) { cap = Math.min(cap, availW / (gU + q.m.cols * r + 1.6)); if (availH) cap = Math.min(cap, availH / (q.m.rows * LH + 3.7)); }
+  let fs = Math.max(codeMin(pair), Math.min(want, cap));
+  if (codeFreeze && codeFreeze.pair === pair) fs = codeFreeze.fs;   /* keep the size steady while someone types */
+  else if (codeAnim) fs = codeAnim.fs;   /* on its way to a new size */
+  return { fs, want, cap, r, gU, lh: fs * LH, LH, cw: fs * r, padY: fs * 1.85, digits, anyMark, pair };
+}
+function panelsFor(L){
+  const pair = pairOn(L), imgs = pair ? [S.image, S.image2] : [S.image], P = codePalette();
+  const items = imgs.filter(useCode).map(img => ({ img, m: CR.model(img.code.doc, P, S.code.box) }));
+  if (!items.length) {
+    if (pair) { const g = pairGeom(L); return { container: g, panels: g.panels.map(q => ({ img: q.img, kind: 'shot', x: q.ix, y: q.iy, w: q.dw, h: q.dh })) }; }
+    const g = imageGeom(L, S.image); return { container: g, panels: [{ img: S.image, kind: 'shot', x: g.ix, y: g.iy, w: g.dw, h: g.dh, clip: g.cut }] };
+  }
+  const A0 = L.image.area, p = padOf(L), bleed = !!L.image.bleedBottom, H = F.canvas.height;
+  const innerW = A0.width - 2 * p, innerH0 = A0.height - 2 * p;
+  const fit = codeFit(items, pair ? Math.floor((innerW - L.image.pair.gap) / 2) : innerW, bleed ? 0 : innerH0, pair);
+  const full = m => Math.ceil(m.rows * fit.lh + 2 * fit.padY);
+  /* in a running-off layout, code that fits ends with the usual padding below; longer code runs off the bottom */
+  const height = (m, A) => !bleed ? Math.min(innerH0, full(m)) : full(m) <= A.height - 2 * p ? full(m) : H - A.y - p + 60;
+  if (pair) {
+    const pw = Math.floor((innerW - L.image.pair.gap) / 2);
+    const g = pairGeom(L, imgs.map(img => { const it = items.find(c => c.img === img); return it ? full(it.m) : Math.round(img.h * pw / img.w); }));
+    const A = { x: g.cx, y: g.cy, width: g.cw, height: g.ch };
+    return { container: { cx: g.cx, cy: g.cy, cw: g.cw, ch: g.ch }, code: fit, panels: g.panels.map(q => {
+      const it = items.find(c => c.img === q.img);
+      return it ? { img: q.img, kind: 'code', m: it.m, x: q.ix, y: q.iy, w: q.dw, h: height(it.m, A) } : { img: q.img, kind: 'shot', x: q.ix, y: q.iy, w: q.dw, h: q.dh };
+    }) };
+  }
+  const it = items[0], need = fit.fs * (fit.gU + it.m.cols * fit.r + 1.6), A = bleed ? areaFor(L, full(it.m)) : A0, innerH = A.height - 2 * p;
+  /* as wide as the screenshot is shown, so switching between the original and the redraw keeps
+     the same width; wider only when the code needs it */
+  const shot = imageGeom(L, it.img).dw;
+  const w = Math.round(Math.min(innerW, Math.max(shot, need + 2 * fit.fs))), h = height(it.m, A);
+  const cw = Math.min(A.width, w + 2 * p), cx = Math.round(L.image.align === 'center' ? A.x + (A.width - cw) / 2 : A.x);
+  return { container: { cx, cy: A.y, cw, ch: A.height }, code: fit,
+    panels: [{ img: it.img, kind: 'code', m: it.m, x: cx + Math.round((cw - w) / 2), y: bleed ? A.y + p : A.y + p + Math.round((innerH - h) / 2), w, h }] };
+}
+
+/* code with a line too long for its panel even at the smallest text size: it would be cut off */
+function codeTooLong(L){
+  const pair = pairOn(L), p = padOf(L), r = CR && CR.monoRatio(V.code.font), w = L.image.area.width - 2 * p, pw = pair ? Math.floor((w - L.image.pair.gap) / 2) : w;
+  return (pair ? [S.image, S.image2] : [S.image]).some(img => {
+    if (!img || !useCode(img)) return false;
+    const m = CR.model(img.code.doc, codePalette(), S.code.box);
+    return pw / (1.2 + m.digits * r + 2.45 + m.cols * r + 1.6) < codeMin(pair) - 0.01;
+  });
+}
+/* the shape of the code itself, at single-snippet spacing: width over height */
+function codeAspect(img){
+  const m = CR.model(img.code.doc, codePalette(), S.code.box), r = CR.monoRatio(V.code.font);
+  return (1.2 + m.digits * r + 2.45 + m.cols * r + 1.6 + 6) / (m.rows * codeLH(false) + 3.7);
+}
+
+/* ---------- second toolbar ---------- */
+function codeUI(){
+  const imgs = [S.image, S.image2].filter(Boolean), st = imgs.map(i => i.code && i.code.state);
+  const reading = st.includes('reading'), ready = st.includes('ready'), retry = st.includes('error'), show = reading || ready || retry;
+  const can = img => !!(OCR && img && img.src && !img.code);   /* Redraw as code, until it has been read */
+  $('#tocode').hidden = !can(S.image); $('#tocode2').hidden = !can(S.image2);
+  $('#codebar').hidden = !show; $('.work').classList.toggle('has-codebar', show);
+  $('#codestate').hidden = !reading; $('#codeview').hidden = !ready || reading; $('#coderetry').hidden = !retry || reading;
+  for (const b of $('#codeview').children) b.setAttribute('aria-checked', String(b.dataset.v === S.codeView));
+  /* only the colors and styles something in the code uses: removed code, added code, a suggestion box */
+  const kinds = new Set(); let boxes = false;
+  for (const i of imgs) if (i.code && i.code.state === 'ready') for (const r of i.code.doc.rows) {
+    for (const g of r.segs) kinds.add(g.k);
+    if (r.box && r.box.length) { boxes = true; for (const b of r.box) for (const g of b) kinds.add(g.k); }
+  }
+  const uses = { '#sugg': true, '#remv': kinds.has('del') || kinds.has('ldel') };
+  for (const id of ['#sugg', '#remv']) { const g = $(id).closest('.tb-group'); g.hidden = !ready || !uses[id]; g.classList.toggle('off', !ready || S.codeView !== 'code'); }
+  for (const id of ['#fs-r', '#lh-r']) { const g = $(id).closest('.tb-group'); g.hidden = !ready; g.classList.toggle('off', !ready || S.codeView !== 'code'); }
+  codeSizeUI(); rowStarts($('#codebar'));
+  if (V) { markSwatch($('#sugg'), S.code.suggestion); markSwatch($('#remv'), S.code.removal); }
+  if (F) { imageNote(); updateActions(); }
+}
+/* when a toolbar wraps, the group that starts a new row gets no divider before it */
+function rowStarts(bar){
+  let top = null;
+  for (const g of bar.querySelectorAll('.tb-group')) { if (g.hidden) continue; const t = g.offsetTop; g.classList.toggle('row-start', top !== null && t > top + 4); top = t; }
+}
+addEventListener('resize', () => rowStarts($('#codebar')));
+/* text size and line height glide to their new values (a fifth of a second, easing out) rather than jump */
+function glideCode(k, v){
+  const before = panelsFor(layout()).code;
+  codeAnim = null; S.code[k] = v; store.set('code', S.code);
+  const after = panelsFor(layout()).code;
+  if (!before || !after || reduced || (Math.abs(before.fs - after.fs) < 0.01 && Math.abs(before.LH - after.LH) < 0.001)) { codeAnim = null; codeUI(); render(false); return; }
+  const t0 = performance.now(), D = 200, ease = t => 1 - Math.pow(1 - t, 3), id = {};
+  codeAnim = { id, fs: before.fs, LH: before.LH };
+  const tick = now => {
+    if (!codeAnim || codeAnim.id !== id) return;
+    const t = Math.min(1, (now - t0) / D), e = ease(t);
+    if (t < 1) { codeAnim.fs = before.fs + (after.fs - before.fs) * e; codeAnim.LH = before.LH + (after.LH - before.LH) * e; render(false); requestAnimationFrame(tick); }
+    else { codeAnim = null; codeUI(); render(false); }
+  };
+  requestAnimationFrame(tick);
+}
+/* the text size and line height the code is drawn at now (kept up to date as the layout changes) */
+function codeSizeUI(){
+  if (!F || !V || $('#fs-r').closest('.tb-group').hidden) return;
+  const fit = panelsFor(layout()).code;
+  if (!fit) return;
+  /* the text size slider ends at the largest size the code fits at */
+  const lo = codeMin(fit.pair), hi = Math.max(lo, Math.floor(fit.cap + 0.001)), fr = $('#fs-r'), lr = $('#lh-r'), lhLo = codeLHMin(fit.pair);
+  fr.min = lo; fr.max = hi; fr.disabled = hi <= lo;
+  if (document.activeElement !== fr || !fr.matches(':active')) fr.value = Math.round(fit.fs);
+  fr.style.setProperty('--p', (hi > lo ? (fr.value - lo) / (hi - lo) * 100 : 0) + '%');
+  $('#fs-dn').disabled = fit.fs <= lo + 0.01; $('#fs-up').disabled = fit.fs >= hi - 0.01;
+  $('#fs-up').dataset.tip = fit.fs >= hi - 0.01 ? 'As large as fits' : 'Larger';
+  lr.min = lhLo; lr.disabled = lhLo >= CODE_LH.max;
+  if (document.activeElement !== lr || !lr.matches(':active')) lr.value = fit.LH.toFixed(1);
+  lr.style.setProperty('--p', (lr.value - lhLo) / (CODE_LH.max - lhLo) * 100 + '%');
+  $('#lh-dn').disabled = fit.LH <= lhLo + 0.001; $('#lh-up').disabled = fit.LH >= CODE_LH.max - 0.001;
+}
+function setCode(k, v){ S.code[k] = v; store.set('code', S.code); codeUI(); render(true); }
+function buildCodeBar(){
+  const paint = (b, it) => { b.style.setProperty('--c', it.color); b.innerHTML = '<i></i>'; };
+  swatchGroup($('#sugg'), V.code.suggestionColors.map(c => ({ id: c.color, name: `${c.name}: names, suggestions and added code`, color: c.color })), paint, id => setCode('suggestion', id));
+  swatchGroup($('#remv'), V.code.removalColors.map(c => ({ id: c.color, name: `${c.name}: removed code`, color: c.color })), paint, id => setCode('removal', id));
+  const fitNow = () => panelsFor(layout()).code;
+  $('#fs-dn').onclick = () => { const f = fitNow(); if (f) glideCode('size', Math.max(codeMin(f.pair), Math.round(f.fs) - 2)); };
+  $('#fs-up').onclick = () => { const f = fitNow(); if (f) glideCode('size', Math.min(Math.floor(f.cap + 0.001), Math.round(f.fs) + 2)); };
+  $('#lh-dn').onclick = () => { const f = fitNow(); if (f) glideCode('lh', Math.max(codeLHMin(f.pair), Math.round((f.LH - CODE_LH.step) * 10) / 10)); };
+  $('#lh-up').onclick = () => { const f = fitNow(); if (f) glideCode('lh', Math.min(CODE_LH.max, Math.round((f.LH + CODE_LH.step) * 10) / 10)); };
+  /* the sliders redraw as they move, and are saved when let go; a double-click goes back to the standard */
+  const slide = (el, k, read) => {
+    el.addEventListener('input', () => { codeAnim = null; S.code[k] = read(el.value); el.style.setProperty('--p', (el.value - el.min) / (el.max - el.min) * 100 + '%'); render(false); });
+    el.addEventListener('change', () => { S.code[k] = read(el.value); store.set('code', S.code); codeUI(); });
+    el.addEventListener('dblclick', () => glideCode(k, null));
+  };
+  slide($('#fs-r'), 'size', v => +v);
+  slide($('#lh-r'), 'lh', v => Math.round(v * 10) / 10);
+  for (const b of $('#codeview').children) b.onclick = () => { S.codeView = b.dataset.v; codeUI(); render(true); };
+  $('#codeview').onkeydown = e => { if (['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); S.codeView = S.codeView === 'code' ? 'shot' : 'code'; codeUI(); render(true); $(`#codeview [data-v="${S.codeView}"]`).focus(); } };
+  $('#coderetry').onclick = () => { hideTip(); [S.image, S.image2].forEach(i => { if (i && i.code && i.code.state === 'error') startCode(i); }); };
+  $('#tocode').onclick = () => { hideTip(); startCode(S.image); $('#replace').focus({ preventScroll: true }); };
+  $('#tocode2').onclick = () => { hideTip(); startCode(S.image2); $('#replace2').focus({ preventScroll: true }); };
+  codeUI();
+}
+
+/* ---------- editing the code on the canvas ----------
+   Each code panel gets an invisible editable layer, one line per drawn line, at the same font,
+   size and spacing, so the caret sits on the drawn code. Edits change the markup line by line
+   and keep its highlights; the canvas is redrawn after every change. */
+const codeLayer = $('#codelayer'), regions = new Map(), markEls = new Map(), boxTools = new Map();
+let codeComposing = false;
+const ckey = src => src.b == null ? 'rows' : 'box' + src.r;
+const segsAt = (doc, src) => src.b == null ? doc.rows[src.r].segs : doc.rows[src.r].box[src.b];
+function baselineShift(fs, lh){   /* lines up the DOM text with the canvas text, which is drawn on its middle line */
+  meas.font = `400 ${fs}px "${V.code.font}", monospace`; meas.textBaseline = 'middle';
+  const above = meas.measureText('H').actualBoundingBoxAscent; meas.textBaseline = 'alphabetic';
+  const m = meas.measureText('H'), A = m.fontBoundingBoxAscent || fs * 1.02, D = m.fontBoundingBoxDescent || fs * 0.3;
+  return (lh / 2 + m.actualBoundingBoxAscent - above) - ((lh - (A + D)) / 2 + A);
+}
+function codePoint(root, node, off){
+  if (!node || !root.contains(node)) return null;
+  const kids = [...root.children]; if (!kids.length) return null;
+  if (node === root) return off < kids.length ? { li: off, col: 0 } : { li: kids.length - 1, col: kids[kids.length - 1].textContent.length };
+  let c = node; while (c.parentNode !== root) c = c.parentNode;
+  const r = document.createRange(); r.setStart(c, 0); r.setEnd(node, off);
+  return { li: kids.indexOf(c), col: r.toString().length };
+}
+function codeSel(reg){
+  const s = getSelection(); if (!s.rangeCount) return null;
+  const a = codePoint(reg.root, s.anchorNode, s.anchorOffset), f = codePoint(reg.root, s.focusNode, s.focusOffset);
+  if (!a || !f) return null;
+  return (a.li < f.li || (a.li === f.li && a.col <= f.col)) ? [a, f] : [f, a];
+}
+function placeCaret(reg, li, col){
+  const d = reg.root.children[li]; if (!d) return;
+  const tn = d.firstChild && d.firstChild.nodeType === 3 ? d.firstChild : null, o = tn ? Math.min(col, tn.length) : 0;
+  try { getSelection().setBaseAndExtent(tn || d, o, tn || d, o); } catch (e) {}
+}
+function caretNow(){   /* where the caret is, by source line, so it survives a rebuild */
+  for (const reg of regions.values()) if (reg.root.contains(document.activeElement) || reg.root === document.activeElement) {
+    const sel = codeSel(reg); if (!sel) return null;
+    return { key: reg.key, src: reg.lines[sel[1].li].src, col: sel[1].col };
+  }
+  return null;
+}
+function renderCodeEditors(lay, caret){
+  const k = proof.clientWidth / F.canvas.width; if (!k) return;
+  Object.assign(codeLayer.style, { width: F.canvas.width + 'px', height: F.canvas.height + 'px', transform: `scale(${k})` });
+  const keep = caret || caretNow(), want = new Map();
+  if (lay && lay.code) for (const q of lay.panels) if (q.kind === 'code') {
+    const o = codeOpts(lay.code), g = CR.panelGeom(q.m, q.x, q.y, o), doc = q.img.code.doc, slot = slotOf(q.img);
+    want.set(slot + ':main', { img: q.img, x: g.codeX, top: g.top, w: q.x + q.w - g.codeX - o.fs * 0.9, lines: q.m.vis.map(v => ({ src: v.src, off: v.off || 0 })), fit: lay.code });
+    for (const b of g.boxes) want.set(slot + ':box' + b.src, { img: q.img, x: b.x, top: b.top, w: b.w, lines: doc.rows[b.src].box.map((_, i) => ({ src: { r: b.src, b: i }, off: 0 })), fit: lay.code });
+  }
+  for (const [key, reg] of regions) if (!want.has(key)) { if (reg.root.contains(document.activeElement)) reg.root.blur(); reg.root.remove(); regions.delete(key); }
+  for (const [key, spec] of want) {
+    let reg = regions.get(key);
+    if (!reg) { const root = document.createElement('div'); root.className = 'code-edit'; root.contentEditable = 'true'; root.spellcheck = false; root.setAttribute('role', 'textbox'); root.setAttribute('aria-multiline', 'true'); root.setAttribute('aria-label', 'Code'); root.autocapitalize = 'off'; codeLayer.appendChild(root); reg = { key, root }; regions.set(key, reg); wireCode(reg); }
+    Object.assign(reg, spec);
+    const { fs, lh, cw } = spec.fit, doc = spec.img.code.doc;
+    Object.assign(reg.root.style, { left: spec.x + 'px', top: (spec.top + baselineShift(fs, lh)) + 'px', width: Math.max(10, spec.w) + 'px', fontSize: fs + 'px', lineHeight: lh + 'px' });
+    const texts = spec.lines.map(l => CR.plain(segsAt(doc, l.src))), kids = reg.root.children;
+    if (codeComposing && reg.root.contains(document.activeElement)) continue;
+    if (kids.length !== texts.length || texts.some((t, i) => kids[i].textContent !== t || (!t) !== !!kids[i].querySelector('br'))) {
+      reg.root.textContent = '';
+      texts.forEach(t => { const d = document.createElement('div'); d.className = 'ln'; if (t) d.textContent = t; else d.appendChild(document.createElement('br')); reg.root.appendChild(d); });
+    }
+    spec.lines.forEach((l, i) => { reg.root.children[i].style.marginLeft = l.off * cw + 'px'; });
+  }
+  if (keep) { const reg = regions.get(keep.key); if (reg) { const li = reg.lines.findIndex(l => l.src.r === keep.src.r && l.src.b === keep.src.b); if (li >= 0) placeCaret(reg, li, keep.col); } }
+  /* the Tab arrow in the gutter: a handle over each one, to drag it (or move it with the arrow keys) to another line */
+  const marks = new Map();
+  if (lay && lay.code) for (const q of lay.panels) if (q.kind === 'code') {
+    const o = codeOpts(lay.code), g = CR.panelGeom(q.m, q.x, q.y, o), slot = slotOf(q.img);
+    const rows = q.m.vis.map((v, i) => ({ i, r: v.src.r })).filter((x, i) => q.m.vis[i].src.b == null);
+    let n = 0;
+    q.m.vis.forEach((v, i) => { if (v.mark && v.src.b == null) marks.set(slot + ':mark' + n++, { img: q.img, x: g.markX, top: g.top, i, r: v.src.r, rows, fs: o.fs, lh: o.lh }); });
+  }
+  for (const [key, el] of markEls) if (!marks.has(key) && !el.classList.contains('drag')) { el.remove(); markEls.delete(key); }
+  for (const [key, spec] of marks) {
+    let el = markEls.get(key);
+    if (!el) {
+      el = document.createElement('button'); el.type = 'button'; el.className = 'code-mark';
+      el.dataset.tip = 'Drag up or down to move the Tab arrow';
+      el.setAttribute('aria-label', 'Tab arrow. Move it to another line with the up and down arrow keys');
+      codeLayer.appendChild(el); markEls.set(key, el); wireMark(el);
+    }
+    el.spec = spec;
+    Object.assign(el.style, { left: (spec.x - spec.fs * 0.25) + 'px', top: (spec.top + spec.i * spec.lh) + 'px', width: spec.fs * 1.45 + 'px', height: spec.lh + 'px' });
+  }
+  /* each suggestion box: a small toolbar beside it, shown on hover, to drag the box to another line or delete it */
+  const bspecs = new Map();
+  if (lay && lay.code) for (const q of lay.panels) if (q.kind === 'code') {
+    const o = codeOpts(lay.code), g = CR.panelGeom(q.m, q.x, q.y, o), slot = slotOf(q.img);
+    const rows = q.m.vis.map((v, i) => ({ i, r: v.src.r })).filter((x, i) => q.m.vis[i].src.b == null);
+    g.boxes.forEach((b, n) => {
+      const row = rows.find(x => x.r === b.src); if (!row) return;
+      const left = b.x - 1.25 * o.cw;
+      bspecs.set(slot + ':boxtools' + n, { img: q.img, top: g.top, i: row.i, r: b.src, rows, lh: o.lh, fs: o.fs, box: { x: left, y: b.top - 1, w: b.w, h: b.n * o.lh + 2 }, reg: slot + ':box' + b.src });
+    });
+  }
+  for (const [key, el] of boxTools) if (!bspecs.has(key) && !el.querySelector('.drag')) { el.remove(); boxTools.delete(key); }
+  for (const [key, spec] of bspecs) {
+    let el = boxTools.get(key);
+    if (!el) {
+      el = document.createElement('div'); el.className = 'box-tools'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Suggestion');
+      el.innerHTML = '<button type="button" class="ib grip" data-tip="Drag up or down to move the suggestion" aria-label="Move the suggestion to another line with the up and down arrow keys"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="6" cy="4" r="1.1"/><circle cx="10" cy="4" r="1.1"/><circle cx="6" cy="8" r="1.1"/><circle cx="10" cy="8" r="1.1"/><circle cx="6" cy="12" r="1.1"/><circle cx="10" cy="12" r="1.1"/></svg></button>'
+        + '<button type="button" class="ib del" data-tip="Delete the suggestion" aria-label="Delete the suggestion"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4"/></svg></button>';
+      codeLayer.appendChild(el); boxTools.set(key, el);
+      const grip = el.querySelector('.grip'); wireMark(grip);
+      el.querySelector('.del').onclick = () => { const sp = grip.spec; hideTip(); codeUndoPush(sp.img, 'other'); delete sp.img.code.doc.rows[sp.r].box; afterCodeEdit(); };
+    }
+    el.spec = spec; el.querySelector('.grip').spec = spec;
+    const k = proof.clientWidth / F.canvas.width || 1;
+    /* beside the box, or above its right end when there's no room beside it */
+    const tw = (el.offsetWidth || 62) / k, th = (el.offsetHeight || 32) / k, room = spec.box.x + spec.box.w + 8 + tw <= F.canvas.width - 8;
+    Object.assign(el.style, { left: (room ? spec.box.x + spec.box.w + 8 : spec.box.x + spec.box.w - tw) + 'px', top: (room ? spec.box.y : spec.box.y - th - 6) + 'px', transform: `scale(${1 / k})` });
+    spec.tools = { x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: tw, h: th };
+  }
+  boxToolsHover();
+}
+/* a box's toolbar shows while the pointer is over the box or the toolbar, or while either has focus */
+let boxPointer = null;
+function boxToolsHover(){
+  const k = proof.clientWidth / F.canvas.width || 1;
+  for (const el of boxTools.values()) {
+    const sp = el.spec, reg = regions.get(sp.reg), t = sp.tools || sp.box, P = boxPointer, M = 8;
+    const inside = (r, m) => P && P.x >= r.x - m && P.x <= r.x + r.w + m && P.y >= r.y - m && P.y <= r.y + r.h + m;
+    /* (the gap between the box and its toolbar counts too) */
+    const span = { x: Math.min(sp.box.x, t.x), y: Math.min(sp.box.y, t.y), w: Math.max(sp.box.x + sp.box.w, t.x + t.w) - Math.min(sp.box.x, t.x), h: Math.max(sp.box.y + sp.box.h, t.y + t.h) - Math.min(sp.box.y, t.y) };
+    const over = inside(sp.box, M) || inside(t, M) || (inside(span, 0) && (P.y <= sp.box.y + sp.box.h || P.y <= t.y + t.h));
+    el.classList.toggle('on', !!over || el.contains(document.activeElement) || !!(reg && reg.root.contains(document.activeElement)) || !!el.querySelector('.drag'));
+  }
+}
+proof.addEventListener('pointermove', e => { if (!F || !boxTools.size) return; const r = proof.getBoundingClientRect(), k = r.width / F.canvas.width; boxPointer = { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; boxToolsHover(); });
+proof.addEventListener('pointerleave', () => { boxPointer = null; if (boxTools.size) boxToolsHover(); });
+document.addEventListener('focusin', () => { if (boxTools.size) boxToolsHover(); });
+/* move the Tab arrow (and the suggestion box that goes with it) from one line of the code to another */
+function moveMark(img, from, to){
+  const rows = img.code.doc.rows, a = rows[from], b = rows[to];
+  if (!a || !b || from === to) return false;
+  if (a.segs.some(g => g.k === 'tab')) { a.segs = a.segs.filter(g => g.k !== 'tab'); b.segs = b.segs.filter(g => g.k !== 'tab'); b.segs.unshift({ t: '', k: 'tab' }); }
+  if (a.box) { const box = a.box; if (b.box) a.box = b.box; else delete a.box; b.box = box; }
+  return true;
+}
+function wireMark(el){
+  const step = (to, push) => {
+    const sp = el.spec; if (!sp) return;
+    const t = sp.rows[Math.max(0, Math.min(sp.rows.length - 1, to))];
+    if (!t || t.r === sp.r) return;
+    if (push) codeUndoPush(sp.img, 'other');
+    if (moveMark(sp.img, sp.r, t.r)) { sp.r = t.r; sp.i = t.i; renderCodeEditors(panelsFor(layout())); render(false); }
+  };
+  const at = () => el.spec.rows.findIndex(x => x.r === el.spec.r);
+  el.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault(); step(at() + (e.key === 'ArrowUp' ? -1 : 1), true); el.focus();
+  });
+  el.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault(); hideTip(); el.setPointerCapture(e.pointerId); el.classList.add('drag');
+    let pushed = false;
+    const move = ev => {
+      const sp = el.spec, k = codeLayer.getBoundingClientRect().height / F.canvas.height;
+      const y = (ev.clientY - codeLayer.getBoundingClientRect().top) / k, vi = Math.floor((y - sp.top) / sp.lh);
+      /* the nearest line of the code (not a suggestion box line) */
+      let best = null; for (const x of sp.rows) if (!best || Math.abs(x.i - vi) < Math.abs(best.i - vi)) best = x;
+      if (best && best.r !== sp.r) { step(sp.rows.indexOf(best), !pushed); pushed = true; }
+    };
+    const up = () => { el.classList.remove('drag'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (pushed) { renderCodeEditors(panelsFor(layout())); codeUI(); } };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  });
+}
+function codeUndoPush(img, kind){
+  const c = img.code, now = performance.now();
+  if (!(kind === 'type' && c.lastKind === 'type' && now - c.lastAt < 1200)) { c.undo.push({ markup: CR.serialize(c.doc), caret: caretNow() }); if (c.undo.length > 100) c.undo.shift(); }
+  c.redo.length = 0; c.lastKind = kind; c.lastAt = now;
+}
+function afterCodeEdit(caret){ renderCodeEditors(panelsFor(layout()), caret); render(false); codeUI(); }
+function codeHistory(img, from, to){
+  const c = img.code, st = c[from].pop(); if (!st) return;
+  c[to].push({ markup: CR.serialize(c.doc), caret: caretNow() }); c.lastKind = '';
+  c.doc = CR.parse(st.markup); afterCodeEdit(st.caret);
+}
+/* replace the text from a to b (line and column in this editor) with text, which may hold new lines */
+function codeEdit(reg, a, b, text, kind){
+  const doc = reg.img.code.doc, sa = reg.lines[a.li].src, sb = reg.lines[b.li].src;
+  if (ckey(sa) !== ckey(sb)) return;   /* a selection that runs from the code into a suggestion box */
+  codeUndoPush(reg.img, kind);
+  const rows = sa.b == null, ia = rows ? sa.r : sa.b, ib = rows ? sb.r : sb.b;
+  const get = i => rows ? doc.rows[i].segs : doc.rows[sa.r].box[i];
+  const parts = text.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n');
+  let lines;
+  if (ia === ib && parts.length === 1) lines = [CR.spliceSegs(get(ia), a.col, b.col, text)];
+  else {
+    const left = CR.splitSegs(get(ia), a.col)[0], right = CR.splitSegs(get(ib), b.col)[1], marks = left.filter(x => x.k === 'ldel' || x.k === 'ladd').map(x => ({ t: '', k: x.k }));
+    if (parts.length === 1) lines = [CR.joinSegs(CR.spliceSegs(left, a.col, a.col, parts[0]), right)];
+    else lines = [CR.spliceSegs(left, a.col, a.col, parts[0]), ...parts.slice(1, -1).map(t => CR.spliceSegs(marks, 0, 0, t)), CR.spliceSegs(right, 0, 0, parts[parts.length - 1])];
+  }
+  if (rows) {
+    const box = doc.rows.slice(ia, ib + 1).map(r => r.box).find(x => x && x.length) || null;
+    doc.rows.splice(ia, ib - ia + 1, ...lines.map((segs, i) => i === 0 && box ? { segs, box } : { segs }));
+  } else doc.rows[sa.r].box.splice(ia, ib - ia + 1, ...lines);
+  const last = ia + lines.length - 1, col = (parts.length === 1 ? a.col : 0) + parts[parts.length - 1].length;
+  afterCodeEdit({ key: reg.key, src: rows ? { r: last } : { r: sa.r, b: last }, col });
+}
+const lineLen = (reg, li) => CR.plain(segsAt(reg.img.code.doc, reg.lines[li].src)).length;
+function neighbor(reg, li, dir){ const k = ckey(reg.lines[li].src); for (let j = li + dir; j >= 0 && j < reg.lines.length; j += dir) if (ckey(reg.lines[j].src) === k) return j; return null; }
+function wordCol(t, col, dir){ let i = col; if (dir < 0) { while (i > 0 && /\s/.test(t[i - 1])) i--; while (i > 0 && /\w/.test(t[i - 1])) i--; if (i === col && i > 0) i--; } else { while (i < t.length && /\s/.test(t[i])) i++; while (i < t.length && /\w/.test(t[i])) i++; if (i === col && i < t.length) i++; } return i; }
+function codeText(reg, a, b){ const out = []; for (let i = a.li; i <= b.li; i++) { const t = CR.plain(segsAt(reg.img.code.doc, reg.lines[i].src)); out.push(t.slice(i === a.li ? a.col : 0, i === b.li ? b.col : t.length)); } return out.join('\n'); }
+function resyncCode(reg){   /* the browser changed the text itself (input methods): take each changed line back */
+  const doc = reg.img.code.doc, kids = [...reg.root.children];
+  if (kids.length !== reg.lines.length) { afterCodeEdit(null); return; }
+  kids.forEach((d, i) => {
+    const src = reg.lines[i].src, segs = segsAt(doc, src), old = CR.plain(segs), now = d.textContent;
+    if (old === now) return;
+    let p = 0; while (p < old.length && p < now.length && old[p] === now[p]) p++;
+    let q = 0; while (q < old.length - p && q < now.length - p && old[old.length - 1 - q] === now[now.length - 1 - q]) q++;
+    const next = CR.spliceSegs(segs, p, old.length - q, now.slice(p, now.length - q));
+    if (src.b == null) doc.rows[src.r].segs = next; else doc.rows[src.r].box[src.b] = next;
+  });
+  render(false);
+}
+function wireCode(reg){
+  const root = reg.root;
+  root.addEventListener('beforeinput', e => {
+    const t = e.inputType; if (codeComposing || t === 'insertCompositionText') return;
+    e.preventDefault();
+    const sel = codeSel(reg); if (!sel) return;
+    let [a, b] = sel;
+    if (t === 'insertText' || t === 'insertReplacementText' || t === 'insertFromDrop' || t === 'insertFromPaste') {
+      const data = e.data ?? (e.dataTransfer ? e.dataTransfer.getData('text/plain') : '');
+      if (data) codeEdit(reg, a, b, data, t === 'insertText' && !/\s/.test(data) ? 'type' : 'other');
+    } else if (t === 'insertParagraph' || t === 'insertLineBreak') codeEdit(reg, a, b, '\n', 'other');
+    else if (t.startsWith('delete')) {
+      if (a.li === b.li && a.col === b.col) {
+        const back = /Backward/.test(t), word = /Word/.test(t), line = /Line/.test(t), txt = CR.plain(segsAt(reg.img.code.doc, reg.lines[a.li].src));
+        if (back) { if (a.col > 0) a = { li: a.li, col: line ? 0 : word ? wordCol(txt, a.col, -1) : a.col - 1 }; else { const j = neighbor(reg, a.li, -1); if (j == null) return; a = { li: j, col: lineLen(reg, j) }; } }
+        else { if (b.col < txt.length) b = { li: b.li, col: line ? txt.length : word ? wordCol(txt, b.col, 1) : b.col + 1 }; else { const j = neighbor(reg, b.li, 1); if (j == null) return; b = { li: j, col: 0 }; } }
+      }
+      codeEdit(reg, a, b, '', 'delete');
+    }
+    else if (t === 'historyUndo') codeHistory(reg.img, 'undo', 'redo');
+    else if (t === 'historyRedo') codeHistory(reg.img, 'redo', 'undo');
+  });
+  root.addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    const mod = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
+    if (mod && !e.altKey && key === 'z') { e.preventDefault(); codeHistory(reg.img, e.shiftKey ? 'redo' : 'undo', e.shiftKey ? 'undo' : 'redo'); }
+    else if (mod && key === 'y') { e.preventDefault(); codeHistory(reg.img, 'redo', 'undo'); }
+    else if (mod && ['b', 'i', 'u'].includes(key)) e.preventDefault();
+    else if (e.key === 'Escape') { e.preventDefault(); root.blur(); }
+    else if (e.key === 'Tab' && !e.shiftKey && !mod) { const sel = codeSel(reg); if (sel) { e.preventDefault(); codeEdit(reg, sel[0], sel[1], '    ', 'other'); } }
+  });
+  root.addEventListener('copy', e => { const sel = codeSel(reg); if (!sel) return; e.preventDefault(); e.clipboardData.setData('text/plain', codeText(reg, ...sel)); });
+  root.addEventListener('cut', e => { const sel = codeSel(reg); if (!sel) return; e.preventDefault(); e.clipboardData.setData('text/plain', codeText(reg, ...sel)); codeEdit(reg, sel[0], sel[1], '', 'delete'); });
+  root.addEventListener('paste', e => {
+    const cd = e.clipboardData; if (!cd || [...cd.items].some(i => i.kind === 'file' && i.type.startsWith('image/'))) return;
+    e.preventDefault(); const sel = codeSel(reg); if (sel) codeEdit(reg, sel[0], sel[1], cd.getData('text/plain'), 'other');
+  });
+  root.addEventListener('dragstart', e => e.preventDefault());
+  root.addEventListener('compositionstart', () => { codeComposing = true; codeUndoPush(reg.img, 'other'); });
+  root.addEventListener('compositionend', () => { codeComposing = false; resyncCode(reg); });
+  root.addEventListener('input', () => { if (!codeComposing) resyncCode(reg); });
+  root.addEventListener('focus', () => { const lay = panelsFor(layout()); if (lay.code) codeFreeze = { fs: lay.code.fs, pair: lay.code.pair }; });
+  root.addEventListener('blur', e => { if (!codeLayer.contains(e.relatedTarget)) { codeFreeze = null; reg.img.code && (reg.img.code.lastKind = ''); render(false); } });
+}
+/* image actions show when the pointer is over an image, even over the code layer */
+proof.addEventListener('pointermove', e => { for (const z of [$('#imgzone'), $('#imgzone2')]) { if (z.hidden) continue; const r = z.getBoundingClientRect(); z.classList.toggle('hot', e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom); } });
+proof.addEventListener('pointerleave', () => { $('#imgzone').classList.remove('hot'); $('#imgzone2').classList.remove('hot'); });
+
+/* ---------- actions ---------- */
+function filename(){
+  const slug = tokens(S.text).join(' ').replace(/\u00A0/g, ' ').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().split(/\s+/).slice(0, 7).join('-').slice(0, 60) || 'untitled';
+  return `${F.export.filenamePrefix}-${slug}.png`;
+}
+function updateActions(){
+  const L = layout(), wide = tooWide(L, S.image), square = tooSquare(L, S.image), reading = codeBusy(), long = codeTooLong(L);
+  /* (the sample headline is there to be replaced, so it can't be exported) */
+  const sample = S.text === SAMPLE_TEXT, blocked = wide || square || reading || long || sample || ['empty', 'too-long', 'too-short'].includes(S.res.status);
+  $('#download').disabled = blocked; $('#copy').disabled = blocked;
+  $('#download').dataset.tip = reading ? 'Wait for the code to be read' : long ? `Some lines are too long for ${L.name}` : sample ? 'Write your own headline to export' : wide ? `This image is too wide for ${L.name}` : square ? `This image is too square for ${L.name}` : blocked ? 'Fix the headline to export' : filename();
+}
+function canvasBlob(){ draw(octx); return new Promise((res, rej) => out.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png')); }
+function fallbackSave(blob, name){
+  const a = document.createElement('a'), url = URL.createObjectURL(blob);
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast('If nothing downloaded, use Copy and paste the image instead.');
+}
+$('#download').addEventListener('click', async () => {
+  const name = filename();
+  let blob; try { blob = await canvasBlob(); } catch (e) { toast('The image could not be created.'); return; }
+  if (!downloads) { fallbackSave(blob, name); return; }
+  try { await downloads.save({ filename: name, data: blob }); toast('Saved ' + name); }
+  catch (e) {
+    const c = e && e.code;
+    if (c === 'declined') return;
+    if (c === 'rate_limited') { toast('A save is already waiting for you. Try again in a moment.'); return; }
+    if (c === 'host_unavailable') { toast('This app cannot save files. Open the page in a browser to download.'); return; }
+    fallbackSave(blob, name);
+  }
+});
+$('#copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': canvasBlob() })]); toast('Image copied. Paste it where you need it.'); }
+  catch (e) { toast('Copying images is not allowed here. Use Download instead.'); }
+});
+let tt = 0;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3200); }
+
+/* ---------- state ---------- */
+function save(){ store.set('state:' + F.id, { layout: S.layout, bg: S.bg, tex: S.tex, seed: S.seed, text: S.text }); }
+function chooseLayout(id){ S.layout = id; setValue(dds.layout, id); updateHeadline(); ensureConv(); updateImageUI(); render(true); save(); }
+function chooseBg(id){
+  if (id === S.bg) return;
+  S.bg = id; save(); fillLayouts(); markSwatch($('#colors'), id); textureRing();
+  for (const b of $('#textures').children) paintTexture(b, V.textures.find(t => t.id === b.dataset.id));
+  render(true);
+  if (!bgImgs.has(id)) loadBg(id, true).then(() => { $('#load').hidden = true; if (S.bg === id) render(true); }).catch(() => { $('#load').hidden = true; toast('That background did not load.'); });
+}
+/* picking a texture; picking the one already chosen gives it a new arrangement */
+function chooseTex(id){
+  if (id === S.tex) { S.seed = Math.floor(Math.random() * 1e5); repaintTextures(); }
+  else S.tex = id;
+  markSwatch($('#textures'), id); texTips(); save(); render(true);
+}
+function repaintTextures(){ for (const b of $('#textures').children) paintTexture(b, V.textures.find(t => t.id === b.dataset.id)); }
+/* the chosen texture's hover name says that clicking it again shuffles it */
+function texTips(){ for (const b of $('#textures').children) { const t = V.textures.find(x => x.id === b.dataset.id); b.dataset.tip = b.dataset.id === S.tex ? `${t.name}: click again for a new arrangement` : t.name; } }
+
+async function loadFormat(id){
+  F = await getJSON(`system/formats/${id}.json`);
+  resolveLayouts();
+  store.set('format', id);
+  out.width = ghost.width = F.canvas.width; out.height = ghost.height = F.canvas.height;
+  document.documentElement.style.setProperty('--ar', F.canvas.width / F.canvas.height);
+  const saved = store.get('state:' + id) || {};
+  S.layout = F.layouts.some(l => l.id === saved.layout) ? saved.layout : F.layouts[0].id;
+  S.bg = V.backgrounds.some(b => b.id === saved.bg) ? saved.bg : V.backgrounds[0].id;
+  S.tex = V.textures.some(t => t.id === saved.tex) ? saved.tex : V.textures[0].id;
+  if (Number.isFinite(saved.seed)) S.seed = saved.seed;
+  S.text = typeof saved.text === 'string' && !OLD_SAMPLES.includes(saved.text) ? saved.text : SAMPLE_TEXT;
+  hist.undo.length = hist.redo.length = 0;
+  await loadFont();
+  base = null; baseKey = '';
+  refreshMenus(); updateHeadline(); updateImageUI(); render(false);
+  loadBg(S.bg, true).then(() => { $('#load').hidden = true; render(true); V.backgrounds.forEach(b => loadBg(b.id, false).catch(() => {})); })
+    .catch(() => { $('#load').hidden = true; toast('The background did not load.'); });
+}
+async function boot(){
+  try { V = await getJSON('system/values.json'); }
+  catch (e) { setStatus('bad', 'The system files did not load. Reload the page.'); return; }
+  makeDD('layout').onPick = chooseLayout;
+  /* the assets this tool makes; ones still being designed show as coming soon */
+  const formats = V.formats.map(f => typeof f === 'string' ? { id: f, name: f } : f), ready = formats.filter(f => !f.soon);
+  const fid = ready.some(f => f.id === store.get('format')) ? store.get('format') : ready[0].id;
+  makeDD('format').onPick = id => loadFormat(id).then(() => fillFormats(formats));
+  const fillFormats = list => fillDD(dds.format, list.map(f => ({ id: f.id, name: f.name, disabled: !!f.soon })), store.get('format') || fid);
+  S.image = S.image2 = null;
+  S.code = Object.assign({}, V.code.defaults, store.get('code') || {}); S.codeView = 'code';
+  /* removed code is always crossed out, added code always colored, and suggestion boxes always beside the line */
+  Object.assign(S.code, { strike: true, addText: true, box: 'beside' });
+  buildCodeBar();
+  await loadFormat(fid);
+  fillFormats(formats);
+  if (window.claude && window.claude.use) {
+    window.claude.use('downloads').then(d => { downloads = d; }).catch(() => {});
+  }
+  document.fonts.load(`400 16px "${V.code.font}"`).then(() => Promise.all([document.fonts.load(`italic 400 16px "${V.code.font}"`), document.fonts.load(`600 16px "${V.code.font}"`)])).catch(() => {}).then(() => { CR.forgetRatios(); render(false); });
+}
+boot();
+}
+</script>
+</body>
+</html>
