@@ -221,6 +221,18 @@
     /* each brightness step as opacity: the sketch's glyph ramp, from the background to the light colour */
     const glyphBase = Math.min(0.6, BASE * 2.2), alphaOf = l => Math.pow(glyphBase + (1 - glyphBase) * (l / LEVELS), 0.75);
     const n = icons.length, spread = Math.max(1, Math.round(n / 8)), tick = Math.floor(t * 18);
+    /* behind the VS Code wordmark (o.quiet) the icons fade, so the wordmark stays easy to read. The faded area is a soft
+       pill around the word, not a box: icons over the word keep p.quiet.opacity of their opacity, and from the pill's
+       edge outward that eases over p.quiet.spread px to p.quiet.edgeOpacity, then back to full over p.quiet.feather px */
+    const Q = p.quiet || {}, qIn = Q.opacity ?? 1, qOut = Q.edgeOpacity ?? 1, qM = (Q.margin ?? 0) * k, qS = Math.max(1, (Q.spread ?? 1) * k), qF = Math.max(1, (Q.feather ?? 1) * k);
+    const quietAt = (cx, cy) => { if ((qIn >= 1 && qOut >= 1) || !o.quiet) return 1; let f = 1;
+      for (const r of o.quiet) {
+        /* distance to a pill around the word: a line along its middle, as long as the word minus its height, widened by half its height plus the margin */
+        const rad = r.h / 2 + qM, my = r.y + r.h / 2, x0 = r.x + r.h / 2, x1 = r.x + r.w - r.h / 2;
+        const d = Math.max(0, Math.hypot(cx - Math.min(x1, Math.max(x0, cx)), cy - my) - rad);
+        const v = d <= qS ? qIn + (qOut - qIn) * smooth(d / qS) : qOut + (1 - qOut) * smooth((d - qS) / qF);
+        f = Math.min(f, v); }
+      return f; };
     const L = document.createElement('canvas'); L.width = W; L.height = H;
     const x = L.getContext('2d'); x.fillStyle = p.color || '#FFFFFF'; x.font = `${Math.max(1, Math.round(CELL))}px "${ICON_FONT}"`; x.textAlign = 'center'; x.textBaseline = 'middle';
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
@@ -241,7 +253,7 @@
           if (edge > 0.55) g = 1 + (((Math.imul(key ^ Math.imul(tick + 1 + seed, 0x9e3779b1), 0x85ebca6b) >>> 13) % (n - 1)) + (n - 1)) % (n - 1);   /* scrambling at the edge */
         }
       }
-      x.globalAlpha = alphaOf(lvl); x.fillText(icons[lvl > 0 ? g : 0], cx, cy);
+      x.globalAlpha = alphaOf(lvl) * quietAt(cx, cy); x.fillText(icons[lvl > 0 ? g : 0], cx, cy);
     }
     ctx.save(); ctx.globalAlpha = p.opacity ?? 1; if (p.blend) ctx.globalCompositeOperation = p.blend;
     ctx.drawImage(L, 0, 0); ctx.restore();
