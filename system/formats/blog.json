@@ -17,8 +17,8 @@
   },
   "headline": {
     "size": 88,
-    "lineHeight": 95,
-    "tracking": 0,
+    "lineHeight": 100,
+    "tracking": -1.76,
     "rules": {
       "noWidows": true,
       "stagger": {
@@ -43,7 +43,7 @@
   "layouts": [
     {
       "id": "wide",
-      "name": "Layout 1",
+      "name": "Wide",
       "lines": [
         1,
         2,
@@ -84,7 +84,7 @@
     },
     {
       "id": "square",
-      "name": "Layout 2",
+      "name": "Square",
       "lines": [
         1,
         2,

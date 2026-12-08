@@ -1112,18 +1112,29 @@ function getWorker() {
   }
   return worker;
 }
-/* one read at a time, so progress goes to the right image */
-function read(src, w, h, onProgress) {
+/* one read at a time, so progress goes to the right image. A signal can cancel a read: waiting for the
+   reader to load stops (it keeps loading for next time), and reading in progress stops the reader itself. */
+function read(src, w, h, onProgress, signal) {
   const job = queue.then(async () => {
+    const cancelled = () => ({ code: 'cancelled' });
+    if (signal && signal.aborted) throw cancelled();
+    let onAbort = null;
+    const aborted = new Promise((_, rej) => { onAbort = () => rej(cancelled()); if (signal) signal.addEventListener('abort', onAbort, { once: true }); });
+    aborted.catch(() => {});
+    const unlessCancelled = p => signal ? Promise.race([p, aborted]) : p;
     progress = onProgress || null;
     try {
-      const wk = await getWorker().catch(e => { throw (e && e.code) ? e : { code: 'load_failed' }; });
+      const wk = await unlessCancelled(getWorker().catch(e => { throw (e && e.code) ? e : { code: 'load_failed' }; }));
       const recognize = async canvas => {
-        try { const { data } = await within(wk.recognize(canvas, {}, { text: true, tsv: true, blocks: false, hocr: false }), limits.read); return (data && data.tsv) || ''; }
-        catch (e) { if (e && e.code === 'timeout') { worker = null; try { wk.terminate(); } catch (x) { /* already gone */ } } throw (e && e.code) ? e : { code: 'failed' }; }
+        try { const { data } = await unlessCancelled(within(wk.recognize(canvas, {}, { text: true, tsv: true, blocks: false, hocr: false }), limits.read)); return (data && data.tsv) || ''; }
+        catch (e) {
+          /* a read that ran out of time, or was cancelled, leaves the reader busy: stop it, and start a new one next time */
+          if (e && (e.code === 'timeout' || e.code === 'cancelled')) { worker = null; try { wk.terminate(); } catch (x) { /* already gone */ } }
+          throw (e && e.code) ? e : { code: 'failed' };
+        }
       };
-      return await analyze(src, w, h, recognize);
-    } finally { progress = null; }
+      return await unlessCancelled(analyze(src, w, h, recognize));
+    } finally { progress = null; if (signal && onAbort) signal.removeEventListener('abort', onAbort); }
   });
   queue = job.catch(() => {});
   return job;
