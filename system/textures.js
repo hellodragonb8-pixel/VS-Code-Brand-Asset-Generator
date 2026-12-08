@@ -79,7 +79,7 @@
     return r;
   }
 
-  /* Light grid: the QUANTUM sketch, one still frame (time 0) of its breathing square grid. A smooth
+  /* Pixels (id light-grid): the QUANTUM sketch, one still frame (time 0) of its breathing square grid. A smooth
      noise field decides where the bright patches sit, per-square grain breaks it up, and squares
      caught mid-breath get the sketch's motion blur. The sketch's colours (dark to bright blue on
      near-black) become white squares on a transparent background: how bright a square was becomes

@@ -7,204 +7,310 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..600&family=JetBrains+Mono:ital,wght@0,400;0,600;1,400&display=swap">
+<script>/* the theme is set before anything draws, so a light page never flashes dark */
+try { const t = JSON.parse(localStorage.getItem('asset-gen:ui:theme')) || 'dark'; if (t === 'light' || (t === 'system' && matchMedia('(prefers-color-scheme: light)').matches)) document.documentElement.dataset.theme = 'light'; } catch (e) {}</script>
 <style>
 /* VOICE work tool: calm, exact, nothing to decide but the few choices
-   IDEA an elegant VS Code: a large page title, then the toolbar sitting just above the proof
-        (grouped with it, like Carbon's text toolbar), and the two actions as separate buttons below
-   COLOUR VS Code Dark: #191A1B toolbars and Copy, #0D0D0E page (the container color), #252526 widgets, #0078D4 for the one action
-   TYPE Inter for the tool (Inter Display for the page title); SF Pro only inside the image
-   LAYOUT one column, edges shared by every row: title, toolbar, proof, footer */
-@font-face{font-family:"Inter Display";src:url(assets/fonts/InterDisplay-SemiBold.woff) format("woff");font-weight:600;font-display:swap}
+   IDEA a Windows 11 app: a title bar with the asset type and the actions, then the asset's own toolbar
+        sitting on top of the canvas (it can be hidden), a side panel for code, a status bar
+   COLOUR Windows dark theme: Mica #202020, controls in white at low opacity, the Windows accent #60CDFF
+   TYPE Segoe UI Variable, the Windows font (the system font elsewhere); SF Pro only inside the image
+   SHAPE 4px corners on controls, 8px on panels, menus, tooltips' larger cousins and floating toolbars */
 :root{color-scheme:dark;
---chrome:#191a1b;
---editor:#0d0d0e;
---widget:#252526;
---border:#2b2b2b;
---widget-border:#3a3a3c;
---fg:#cccccc;
---fg-strong:#e7e7e7;
---muted:#9d9d9d;
---hover:rgba(255,255,255,.07);
---input:#313131;
---accent:#0078d4;
---accent-hover:#026ec1;
---focus:#0078d4;
---link:#4daafc;
---ok:#89d185;
---warn:#cca700;
---warn-fg:#e2c08d;
---bad:#f14c4c;
---bad-fg:#f48771;
---select:#04395e;
---sw-on:#070708;
---shadow:0 4px 16px rgba(0,0,0,.42);
---ui:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+/* WinUI's dark theme values (microsoft-ui-xaml, Common_themeresources_any.xaml); names in brackets.
+   The solid greys carry Mica's faint blue cast, as Paint shows it on Windows' default wallpaper,
+   in place of Mica's neutral fallback (#202020, #2B2B2B, #2C2C2C, #454545). */
+--mica:#1e2023;           /* window background: Mica (SolidBackgroundFillColorBase, tinted) */
+--card:#2a2c2f;           /* toolbar and side panel: CardBackgroundFillColorDefault (#0DFFFFFF) over the window */
+--flyout:#2c2e32;         /* menus, tooltips, floating toolbars: AcrylicInAppFillColorDefault (tinted) */
+--solid:#44464a;          /* slider thumb (ControlSolidFillColorDefault, tinted) */
+--ctl:#ffffff0f;          /* ControlFillColorDefault */
+--ctl-hover:#ffffff15;    /* ControlFillColorSecondary */
+--ctl-press:#ffffff08;    /* ControlFillColorTertiary */
+--ctl-off:#ffffff0b;      /* ControlFillColorDisabled */
+--subtle-hover:#ffffff0f; /* SubtleFillColorSecondary */
+--subtle-press:#ffffff0a; /* SubtleFillColorTertiary */
+--stroke:#ffffff12;       /* ControlStrokeColorDefault */
+--stroke-top:#ffffff18;   /* ControlStrokeColorSecondary: in dark, a control's border is lighter along the top */
+--stroke-bottom:#ffffff12;
+--divider:#ffffff15;      /* DividerStrokeColorDefault */
+--card-stroke:#00000019;  /* CardStrokeColorDefault */
+--flyout-stroke:#00000033;/* SurfaceStrokeColorFlyout */
+--track:#ffffff8b;        /* slider track (ControlStrongFillColorDefault) */
+--fg:#fff;                /* TextFillColorPrimary */
+--fg-2:#ffffffc5;         /* TextFillColorSecondary */
+--fg-3:#ffffff87;         /* TextFillColorTertiary */
+--fg-off:#ffffff5d;       /* TextFillColorDisabled */
+--accent:#4cc2ff;         /* AccentFillColorDefault: the Windows default blue accent in dark mode (SystemAccentColorLight2) */
+--accent-hover:#4cc2ffe6; /* AccentFillColorSecondary: the accent at 90% */
+--accent-press:#4cc2ffcc; /* AccentFillColorTertiary: the accent at 80% */
+--accent-wash:#4cc2ff1f;
+--accent-text:#99ebff;    /* links (AccentTextFillColorPrimary, SystemAccentColorLight3) */
+--on-accent:#000;         /* TextOnAccentFillColorPrimary */
+--accent-off:#ffffff28;   /* AccentFillColorDisabled */
+--on-accent-off:#ffffff87;/* TextOnAccentFillColorDisabled */
+--ok:#6ccb5f;             /* SystemFillColorSuccess */
+--warn:#fce100;           /* SystemFillColorCaution */
+--bad:#ff99a4;            /* SystemFillColorCritical */
+--bad-bg:#442726;         /* SystemFillColorCriticalBackground */
+--focus-inner:#000000b3;  /* FocusStrokeColorInner (the outer ring is white) */
+--shadow-flyout:0 8px 16px rgba(0,0,0,.26);
+--shadow-tip:0 4px 8px rgba(0,0,0,.26);
+--shadow-dialog:0 32px 64px #0000005e,0 2px 21px #0000004a;
+--shadow-canvas:0 0 0 1px rgba(0,0,0,.45),0 8px 32px rgba(0,0,0,.4);
+--acc-edge-top:#ffffff14; /* ControlStrokeColorOnAccentDefault */
+--acc-edge-bottom:#00000023;/* ControlStrokeColorOnAccentSecondary */
+--on-accent-press:#00000080;/* TextOnAccentFillColorSecondary */
+--seg-bg:#00000019;       /* ControlAltFillColorSecondary */
+--dlg-top:#ffffff0d;      /* the dialog's upper part (LayerFillColorAlt) */
+--swatch-edge:rgba(255,255,255,.15);
+--ease:cubic-bezier(0,0,0,1);
+--gap-bg:var(--mica);
+--ui:"Segoe UI Variable Text","Segoe UI Variable","Segoe UI",-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+/* the light theme: WinUI's light values (the accent is the default blue's darker shades, as Windows uses in light mode) */
+:root[data-theme=light]{color-scheme:light;
+--mica:#f0f2f5;--card:#fbfbfc;--flyout:#f9f9fb;--solid:#fff;
+--ctl:#ffffffb3;--ctl-hover:#f9f9f980;--ctl-press:#f9f9f94d;--ctl-off:#f9f9f94d;
+--subtle-hover:#00000009;--subtle-press:#00000006;
+--stroke:#0000000f;--stroke-top:#0000000f;--stroke-bottom:#00000029;
+--divider:#0000000f;--card-stroke:#0000000f;--flyout-stroke:#0000000f;--track:#00000072;
+--fg:#000000e4;--fg-2:#0000009e;--fg-3:#00000072;--fg-off:#0000005c;
+--accent:#005fb8;--accent-hover:#005fb8e6;--accent-press:#005fb8cc;--accent-wash:#005fb81a;--accent-text:#003e92;
+--on-accent:#fff;--accent-off:#00000037;--on-accent-off:#fff;--on-accent-press:#ffffffb3;
+--acc-edge-top:#ffffff14;--acc-edge-bottom:#00000066;
+--ok:#0f7b0f;--warn:#9d5d00;--bad:#c42b1c;--bad-bg:#fde7e9;--focus-inner:#ffffffb3;
+--seg-bg:#00000006;--dlg-top:#fff;--swatch-edge:rgba(0,0,0,.12);
+--shadow-flyout:0 8px 16px rgba(0,0,0,.14);--shadow-tip:0 4px 8px rgba(0,0,0,.14);
+--shadow-dialog:0 32px 64px rgba(0,0,0,.19),0 2px 21px rgba(0,0,0,.15);
+--shadow-canvas:0 0 0 1px rgba(0,0,0,.08),0 8px 32px rgba(0,0,0,.16)}
+@property --tr{syntax:'<length>';inherits:true;initial-value:6px}
+@property --tbh{syntax:'<length>';inherits:true;initial-value:60px}
+@property --pw{syntax:'<length>';inherits:true;initial-value:0px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--editor);color:var(--fg);font:13px/1.45 var(--ui);overflow-x:clip;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--mica);color:var(--fg);font:400 14px/20px var(--ui);overflow:hidden;-webkit-font-smoothing:antialiased}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:1px solid var(--focus);outline-offset:2px}
-.app{height:100%;display:flex;flex-direction:column}
+:focus-visible{outline:2px solid var(--fg);outline-offset:1px}
+button:focus-visible{box-shadow:0 0 0 1px var(--focus-inner)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.fi{display:inline-grid;place-items:center;width:16px;height:16px;flex:none;font-style:normal}
+.fi svg{display:block;width:16px;height:16px}
+.app{height:100%;display:flex;flex-direction:column;--tbh:60px;--pw:0px;transition:--tbh .25s var(--ease),--pw .25s var(--ease)}
+.app.tb-off{--tbh:0px}
+.app.has-code:not(.tb-off){--pw:296px}
 
-/* page title: tool name, with the format as a subheader under it */
-.pagehead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 24px;min-height:44px;margin:0 0 20px}
-.pagehead h1{margin:0;font:600 18px/1.25 Inter,var(--ui);letter-spacing:-.005em;color:var(--fg-strong)}
-.pagehead h1 span{display:block}
-.dd.dd-fmt{height:40px;padding:0 8px 0 12px;margin-right:-8px;gap:10px}
-.dd.dd-fmt .name{font:400 16px/1 Inter,var(--ui);color:var(--fg)}
-.dd.dd-fmt svg.chev{width:16px;height:16px}
 
-.stage{flex:1;min-height:0;display:flex;flex-direction:column;padding:28px clamp(16px,3vw,56px) 24px}
-.fit{flex:1;min-height:0;display:grid;place-items:start center;container-type:size}
-.work{width:min(100%,calc((100cqh - 190px) * var(--ar,1.7778)));display:flex;flex-direction:column;container-type:inline-size}
-.work.has-codebar{width:min(100%,calc((100cqh - 250px) * var(--ar,1.7778)))}
+/* title bar: the tool's name on the left; the toolbar switch and the asset type on the right.
+   It's the tall (48) title bar, since it holds controls. */
+.titlebar{flex:none;display:flex;align-items:center;gap:4px;height:48px;padding:0 8px 0 16px}
+.titlebar h1{margin:0;font:400 14px/20px var(--ui);color:var(--fg);white-space:nowrap}
+.titlebar h1 b{font-weight:600}
+.cmd-sep{flex:none;width:1px;height:20px;margin:0 8px;background:var(--divider)}
+.spacer{flex:1}
+.cmd{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 8px;border:0;border-radius:4px;background:transparent;color:var(--fg);white-space:nowrap;transition:background .083s}
+.cmd:hover{background:var(--subtle-hover)}
+.cmd:active{background:var(--subtle-press);color:var(--fg-2)}
 
-/* toolbar: same width as the proof, a small gap above it, like Carbon's text toolbar */
-.toolbar{display:flex;align-items:center;flex-wrap:wrap;min-height:52px;margin:0 0 8px;padding:0 8px;background:var(--chrome);border:1px solid var(--border);border-radius:6px}
-.tb-group{position:relative;display:flex;align-items:center;gap:10px;min-height:50px;padding:0 12px}
-.tb-group.tb-layout{padding:0 8px 0 0}
-.tb-group+.tb-group::before{content:"";position:absolute;left:0;top:50%;width:1px;height:18px;transform:translateY(-50%);background:var(--widget-border)}
-.tb-group.row-start::before{display:none}
-.tb-label,.dd .name{font:400 13px/1 Inter,var(--ui);color:var(--fg);white-space:nowrap}
-.dd{display:flex;align-items:center;gap:8px;height:34px;padding:0 8px 0 6px;background:transparent;border:0;border-radius:5px;text-align:left;transition:background .12s}
-.dd:hover,.dd[aria-expanded=true]{background:var(--hover)}
-.dd svg.chev{width:14px;height:14px;color:var(--muted);transition:transform .2s ease}
-.dd[aria-expanded=true] svg.chev{transform:rotate(180deg)}
-.thumb{display:block;width:48px;height:27px;border-radius:4px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);position:relative;flex:none;background:#0b1d33}
+/* buttons: standard, and accent for the one action */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:32px;padding:0 11px;border:1px solid;border-color:var(--stroke-top) var(--stroke) var(--stroke-bottom);border-radius:4px;background:var(--ctl);color:var(--fg);white-space:nowrap;transition:background .083s}
+.btn:hover{background:var(--ctl-hover)}
+.btn:active{background:var(--ctl-press);color:var(--fg-2)}
+.btn:disabled{background:var(--ctl-off);color:var(--fg-off);border-color:var(--stroke);cursor:default}
+.btn.accent{background:var(--accent);color:var(--on-accent);border-color:var(--acc-edge-top) var(--acc-edge-top) var(--acc-edge-bottom)}
+.btn.accent:hover{background:var(--accent-hover)}
+.btn.accent:active{background:var(--accent-press);color:var(--on-accent-press)}
+.btn.accent:disabled{background:var(--accent-off);color:var(--on-accent-off);border-color:transparent}
+
+/* drop-down buttons: the asset type in the command bar, the layout in the toolbar */
+.dd{display:flex;align-items:center;gap:10px;height:32px;padding:0 10px 0 6px;border:1px solid;border-color:var(--stroke-top) var(--stroke) var(--stroke-bottom);border-radius:4px;background:var(--ctl);text-align:left;transition:background .083s}
+.dd:hover{background:var(--ctl-hover)}
+.dd:active,.dd[aria-expanded=true]{background:var(--ctl-press)}
+.dd .name{color:var(--fg);white-space:nowrap}
+.dd svg.chev{width:12px;height:12px;margin-left:6px;color:var(--fg-2);transition:transform .167s var(--ease)}
+.dd:active svg.chev,.dd[aria-expanded=true] svg.chev{transform:translateY(2px)}
+.dd.dd-fmt{padding:0 8px 0 12px;border-color:transparent;background:transparent}
+.dd.dd-fmt:hover{background:var(--subtle-hover)}
+.dd.dd-fmt:active,.dd.dd-fmt[aria-expanded=true]{background:var(--subtle-press)}
+.dd.dd-gear{width:32px;padding:0;justify-content:center;border-color:transparent;background:transparent}
+.dd.dd-gear:hover{background:var(--subtle-hover)}
+.dd.dd-gear:active,.dd.dd-gear[aria-expanded=true]{background:var(--subtle-press)}
+.dd.dd-gear .fi{color:var(--fg)}
+.thumb{display:block;width:48px;height:27px;border-radius:4px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--swatch-edge);position:relative;flex:none;background:#0b1d33}
 .thumb>*{display:block;width:100%;height:100%;object-fit:cover}
-.dd .thumb{width:32px;height:18px;border-radius:3px}
-/* swatches sit in a small container; the selected one gets a thin ring in its own color.
-   Texture swatches take the ring of the selected color. */
-.swatches{display:flex;gap:2px}
-.sw{display:block;width:44px;height:34px;padding:7px;border:0;border-radius:7px;background:transparent;transition:background .15s}
-.sw>i,.sw>canvas{display:block;width:100%;height:100%;border-radius:2px;transition:box-shadow .15s}
-.sw>i{background:var(--c,#333);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.dd .thumb{width:36px;height:20px;border-radius:2px}
+
+
+/* swatches: the selected one gets a ring in its own color (textures take the chosen color's ring) */
+.swatches{display:flex;gap:4px}
+.sw{display:block;width:40px;height:40px;padding:8px 4px;border:0;border-radius:4px;background:transparent;transition:background .083s}
+.sw>i,.sw>canvas{display:block;width:100%;height:100%;border-radius:3px;transition:box-shadow .15s}
+.sw>i{background:var(--c,#333);box-shadow:inset 0 0 0 1px var(--swatch-edge)}
 .sw>canvas{outline:1px solid rgba(255,255,255,.1);outline-offset:-1px}
-.sw:hover{background:rgba(255,255,255,.05)}
-.sw[aria-checked=true]>i,.sw[aria-checked=true]>canvas{box-shadow:0 0 0 2px var(--chrome),0 0 0 3.5px var(--ring,var(--c))}
-.sw:focus-visible{outline:1px solid var(--focus);outline-offset:1px}
+.sw:hover{background:var(--subtle-hover)}
+.sw:active{background:var(--subtle-press)}
+.sw[aria-checked=true]>i,.sw[aria-checked=true]>canvas{box-shadow:0 0 0 2px var(--gap-bg),0 0 0 4px var(--ring,var(--c))}
+.sw:focus-visible{outline:2px solid var(--fg);outline-offset:-2px}
 
-/* second toolbar, only for code: shows once a screenshot is recognized as code */
-.codebar{animation:barIn .22s cubic-bezier(.2,.9,.25,1)}
-/* (a little tighter than the first toolbar, so the code settings fit on one row) */
-.codebar .tb-group{gap:8px;padding:0 10px}
-.codebar .sw{width:36px;padding:7px 5px}
-@keyframes barIn{from{opacity:0;transform:translateY(-4px)}}
-.tb-group.off{opacity:.4;pointer-events:none}
-.seg{display:flex;gap:2px}
-.seg button{height:34px;padding:0 12px;border:0;border-radius:7px;background:transparent;font:400 13px/1 Inter,var(--ui);color:var(--fg);transition:background .15s}
-.seg button:hover{background:rgba(255,255,255,.05)}
-.seg button[aria-checked=true]{background:var(--sw-on)}
-.code-state{display:flex;align-items:center;gap:8px;font:400 13px/1 Inter,var(--ui);color:var(--muted);white-space:nowrap}
-.spin{width:14px;height:14px;border-radius:50%;border:1.5px solid rgba(255,255,255,.18);border-top-color:var(--fg);animation:spin .9s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.sw.tg{display:grid;place-items:center;padding:0;color:var(--fg)}
-.sw.tg svg{width:16px;height:16px}
-.sw.tg[aria-pressed=true]{background:var(--sw-on)}
-.tb-btn{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--fg)}
-.tb-btn:hover{background:rgba(255,255,255,.05)}
-.tb-btn svg{width:16px;height:16px}
-.tb-btn:disabled{opacity:.35;cursor:default}
-.tb-btn:disabled:hover{background:transparent}
-/* a number with a step down and a step up; the number itself goes back to the standard */
-.step{display:flex;align-items:center;gap:0}
-/* a slider between a step down and a step up: its ends are the smallest and largest it can go */
-.step input[type=range]{-webkit-appearance:none;appearance:none;width:64px;height:34px;margin:0 2px;padding:0;background:transparent;cursor:pointer}
-.step input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:linear-gradient(to right,var(--fg) var(--p,50%),var(--widget-border) var(--p,50%))}
-.step input[type=range]::-moz-range-track{height:2px;border-radius:1px;background:linear-gradient(to right,var(--fg) var(--p,50%),var(--widget-border) var(--p,50%))}
-.step input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-5px;border:0;border-radius:50%;background:var(--fg-strong,#fff);box-shadow:0 0 0 3px var(--chrome)}
-.step input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--fg-strong,#fff);box-shadow:0 0 0 3px var(--chrome)}
-.step input[type=range]:focus-visible{outline:1px solid var(--focus);outline-offset:2px;border-radius:4px}
-.step input[type=range]:disabled{opacity:.35;cursor:default}
-.step .tb-btn{width:28px}
+/* the canvas with its toolbar on top, and the code panel beside it; centered together in the window.
+   The canvas takes whatever room the toolbar (--tbh) and the panel (--pw) leave. */
+.workspace{flex:1;min-height:0;display:flex;padding:24px}
+.canvas-area{flex:1;min-width:0;display:grid;place-items:center;container-type:size}
+.group{display:flex;align-items:stretch;gap:24px}
+.work{width:min(calc(100cqw - var(--pw)),calc((100cqh - var(--tbh)) * var(--ar,1.7778)));display:flex;flex-direction:column}
+.proof{position:relative;width:100%;aspect-ratio:var(--ar,1.7778);container-type:inline-size}
 
-/* dropdown list, like a VS Code quick pick */
-.menu{position:fixed;z-index:50;padding:4px;background:var(--widget);border:1px solid var(--widget-border);border-radius:8px;box-shadow:var(--shadow);visibility:hidden;opacity:0;transform:translateY(-4px);transition:opacity .12s ease,transform .12s ease,visibility 0s linear .12s}
-.menu[data-side=top]{transform:translateY(4px)}
-.menu.open{visibility:visible;opacity:1;transform:none;transition:opacity .14s ease,transform .18s cubic-bezier(.2,.9,.25,1),visibility 0s}
-.menu:focus{outline:none}
-.opt{display:grid;grid-template-columns:auto minmax(0,1fr) 16px;align-items:center;gap:10px;min-height:44px;padding:6px 8px 6px 6px;border-radius:5px;cursor:pointer;color:var(--fg)}
-.opt.active{background:var(--select);color:var(--fg-strong)}
-.menu.plain .opt{grid-template-columns:minmax(0,1fr) 16px;min-height:40px;padding:8px 10px}
-.opt[aria-disabled=true]{cursor:default;color:var(--muted)}
-.opt[aria-disabled=true].active{background:transparent}
-.opt .tick{width:16px;height:16px;color:var(--fg-strong);opacity:0}
-.opt[aria-selected=true] .tick{opacity:1}
-.opt-text small{display:block;margin-top:1px;font-size:12px;line-height:1.35;color:var(--muted)}
-.opt.active .opt-text small{color:#b8c4cf}
-
-/* the proof */
-.proof{position:relative;width:100%;aspect-ratio:var(--ar,1.7778)}
-.proof{container-type:inline-size}
-.proof canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:6px}
-#out{background:#0b1d33;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 24px 60px -24px rgba(0,0,0,.7)}
+/* the asset's toolbar (Fluent 2): one row, related controls grouped, a divider between groups */
+.asset-bar{flex:none;display:flex;align-items:center;gap:4px;height:48px;margin-bottom:12px;padding:0 7px;background:var(--card);border:1px solid var(--card-stroke);border-radius:8px;overflow:hidden;transition:height .25s var(--ease),margin .25s var(--ease),opacity .083s linear,border-color .25s}
+.tb-off .asset-bar{height:0;margin-bottom:0;opacity:0;border-color:transparent}
+.tb-sep{flex:none;width:1px;height:20px;margin:0 4px;background:var(--divider)}
+.tb-dd{border-color:transparent;background:transparent;padding:0 8px 0 10px}
+.tb-dd:hover{background:var(--subtle-hover)}
+.tb-dd:active,.tb-dd[aria-expanded=true]{background:var(--subtle-press)}
+.tb-dd .thumb{width:32px;height:18px}
+.tb-dd svg.chev{margin-left:0}
+/* Ask Copilot: a link (it opens GitHub Copilot in a new tab), styled like the toolbar's buttons */
+.tb-link{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 8px 0 10px;border-radius:4px;color:var(--fg);text-decoration:none;white-space:nowrap;transition:background .083s}
+.tb-link:hover{background:var(--subtle-hover)}
+.tb-link:active{background:var(--subtle-press);color:var(--fg-2)}
+.tb-link .fi{color:var(--fg-2)}
+/* icon buttons on the toolbar: Reset, Copy, Download */
+.tb-ib{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--fg);flex:none;transition:background .083s}
+.tb-ib:hover{background:var(--subtle-hover)}
+.tb-ib:active{background:var(--subtle-press);color:var(--fg-2)}
+.tb-ib:disabled{color:var(--fg-off);background:transparent;cursor:default}
+.tb-ib.accent{background:var(--accent);color:var(--on-accent);box-shadow:inset 0 1px 0 var(--acc-edge-top),inset 0 -1px 0 var(--acc-edge-bottom)}
+.tb-ib.accent:hover{background:var(--accent-hover)}
+.tb-ib.accent:active{background:var(--accent-press);color:var(--on-accent-press)}
+.tb-ib.accent:disabled{background:var(--accent-off);color:var(--on-accent-off);box-shadow:none}
+/* color: a dot in the color and its name, on the button and in its menu (like a Windows combo box) */
+.cdot{display:block;flex:none;width:14px;height:14px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px var(--swatch-edge)}
+.menu.dots .opt{min-height:36px;padding:8px 12px}
+/* texture: the texture icon and its name in a drop-down, then Shuffle for a new arrangement */
+.tb-dd .fi{color:var(--fg)}
+.proof canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#out{background:#0b1d33;box-shadow:var(--shadow-canvas)}
 #ghost{pointer-events:none;opacity:0}
 
-/* below the proof: messages on the left, the two buttons on the right */
-.foot{display:flex;align-items:flex-start;gap:16px;margin-top:16px}
-.msgs{flex:1 1 auto;display:grid;gap:4px;padding-top:6px}
-.foot .count{flex:none;padding-top:6px;min-width:44px}
-.acts{flex:none;display:flex;gap:8px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:32px;padding:0 14px;border:0;border-radius:5px;font-size:13px;font-weight:500;white-space:nowrap;transition:background .12s,opacity .15s}
-.btn svg{width:16px;height:16px;flex:none}
-.btn.pri{background:var(--accent);color:#fff}
-.btn.pri:hover{background:var(--accent-hover)}
-.btn.sec{background:var(--chrome);color:var(--fg);box-shadow:inset 0 0 0 1px var(--border)}
-.btn.sec:hover{background:#232426}
-.btn:disabled{opacity:.42;cursor:not-allowed}
-.btn.pri:disabled:hover{background:var(--accent)}
-.btn.sec:disabled:hover{background:var(--chrome)}
-.count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;transition:color .2s}
-.count.over{color:var(--warn-fg)}
-.status{display:flex;align-items:flex-start;gap:6px;margin:0;font-size:13px;line-height:20px;color:var(--fg)}
-.status svg{width:16px;height:16px;flex:none;margin-top:2px}
-.status.ok svg{color:var(--ok)}
-.status.warn{color:var(--warn-fg)}
-.status.warn svg{color:var(--warn)}
-.status.bad{color:var(--bad-fg)}
-.status.bad svg{color:var(--bad)}
-.status.info{color:var(--muted)}
-.link{border:0;background:none;padding:0;color:var(--link);text-decoration:none}
-.link:hover{text-decoration:underline;text-underline-offset:2px}
+.pane{flex:none;width:272px;max-height:100cqh;overflow:auto;display:flex;flex-direction:column;padding:16px;background:var(--card);border:1px solid var(--card-stroke);border-radius:8px;--gap-bg:var(--card);animation:paneIn .25s var(--ease)}
+@keyframes paneIn{from{opacity:0;transform:translateX(12px)}}
+.tb-off .pane{display:none!important}
+.pane h2{margin:0;font:600 14px/20px var(--ui)}
+/* sections, divided by a hairline (DividerStrokeColorDefault), as in Windows menus and settings */
+.pane-sec{display:flex;flex-direction:column;gap:16px;padding:16px 0}
+.pane-sec:first-child{padding-top:0}
+.pane-sec:last-child{padding-bottom:0}
+.pane-sec+.pane-sec{border-top:1px solid var(--divider)}
+.pane .tb-group{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.pane .tb-group.tb-code{flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}
+.pane .tb-label{color:var(--fg)}
+.pane .swatches{flex-wrap:wrap;gap:8px;margin:0 -6px}
+.pane .sw{width:36px;height:36px;padding:8px;border-radius:50%}
+.pane .sw>i{border-radius:50%}
+.tb-group.off{opacity:.4;pointer-events:none}
+.code-state{flex:1;display:flex;align-items:center;gap:10px;color:var(--fg-2);white-space:nowrap}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid transparent;border-top-color:var(--accent);border-right-color:var(--accent);animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 
-/* narrow column: toolbar groups wrap without dividers, buttons share the row */
-@container (max-width:560px){
-.tb-group{padding:0 8px}
-.tb-group+.tb-group::before{display:none}
-.foot{flex-wrap:wrap;gap:10px 12px}
-.msgs{flex:1 1 0}
-.acts{flex:1 1 100%}
-.btn{flex:1}
-}
+/* Redrawn or Original: the Windows Community Toolkit's Segmented control (default style), without its accent
+   pill: the selected segment is raised like a button (control fill and border); pressing shrinks it a little */
+.seg{flex:1;display:flex;gap:1px;padding:1px;background:var(--seg-bg);border:1px solid var(--stroke);border-radius:4px}
+.seg button{position:relative;flex:1;height:30px;padding:0 10px;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--fg);transition:background .083s,transform .167s var(--ease)}
+.seg button:hover{background:var(--subtle-hover)}
+.seg button:active{background:var(--subtle-press);color:var(--fg-2);transform:scale(.96)}
+.seg button[aria-checked=true]{background:var(--ctl);border-color:var(--stroke-top) var(--stroke) var(--stroke-bottom)}
+
+/* a slider between a step down and a step up: its ends are the smallest and largest it can go */
+.step{display:flex;align-items:center;gap:4px;margin:0 -4px}
+.tb-btn{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--fg);flex:none;transition:background .083s}
+.tb-btn:hover{background:var(--subtle-hover)}
+.tb-btn:active{background:var(--subtle-press);color:var(--fg-2)}
+.tb-btn:disabled{color:var(--fg-off);background:transparent;cursor:default}
+.step input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:32px;margin:0 4px;padding:0;background:transparent;cursor:pointer;--tr:6px;transition:--tr .167s var(--ease)}
+.step input[type=range]:hover{--tr:7px}
+.step input[type=range]:active{--tr:5px}
+.step input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p,50%),var(--track) var(--p,50%))}
+.step input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p,50%),var(--track) var(--p,50%))}
+.step input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-8px;border:1px solid var(--stroke);border-radius:50%;background:radial-gradient(circle,var(--accent) 0 var(--tr),var(--solid) calc(var(--tr) + .5px))}
+.step input[type=range]::-moz-range-thumb{width:20px;height:20px;border:1px solid var(--stroke);border-radius:50%;background:radial-gradient(circle,var(--accent) 0 var(--tr),var(--solid) calc(var(--tr) + .5px))}
+.step input[type=range]:focus-visible{outline:2px solid var(--fg);outline-offset:0;border-radius:4px}
+.step input[type=range]:disabled{cursor:default}
+.step input[type=range]:disabled::-webkit-slider-runnable-track{background:var(--fg-off)}
+.step input[type=range]:disabled::-webkit-slider-thumb{background:radial-gradient(circle,var(--fg-off) 0 var(--tr),var(--solid) calc(var(--tr) + .5px))}
+
+/* menus: a flyout with the chosen item marked by an accent pill, as in a Windows combo box */
+.menu{position:fixed;z-index:50;padding:4px;background:var(--flyout);border:1px solid var(--flyout-stroke);border-radius:8px;box-shadow:var(--shadow-flyout);visibility:hidden;opacity:0;transform:translateY(-6px);transition:opacity .083s linear,transform .083s,visibility 0s linear .083s}
+.menu[data-side=top]{transform:translateY(6px)}
+.menu.open{visibility:visible;opacity:1;transform:none;transition:opacity .083s linear,transform .25s var(--ease),visibility 0s}
+.menu:focus{outline:none}
+.opt{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;min-height:44px;padding:6px 12px;border-radius:4px;cursor:pointer;color:var(--fg)}
+.opt+.opt{margin-top:2px}
+.opt .tick{display:none}
+.opt.active,.opt[aria-selected=true]{background:var(--subtle-hover)}
+.opt[aria-selected=true].active{background:var(--ctl-hover)}
+.opt[aria-selected=true]::before{content:"";position:absolute;left:0;top:50%;width:3px;height:16px;margin-top:-8px;border-radius:2px;background:var(--accent)}
+.menu.plain .opt{grid-template-columns:minmax(0,1fr);min-height:36px;padding:8px 12px}
+/* a menu with a heading, whose items are radio items: the chosen one has a dot, not the pill */
+.menu[data-head]::before{content:attr(data-head);display:block;padding:8px 12px 4px;font:600 12px/16px var(--ui);color:var(--fg-2)}
+.menu.radio .opt{padding-left:36px}
+.menu.radio .opt[aria-selected=true]{background:transparent}
+.menu.radio .opt.active{background:var(--subtle-hover)}
+.menu.radio .opt[aria-selected=true]::before{left:16px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--accent)}
+.opt[aria-disabled=true]{cursor:default;color:var(--fg-off)}
+.opt[aria-disabled=true].active{background:transparent}
+.opt-text small{display:block;font-size:12px;line-height:16px;color:var(--fg-2)}
+.opt[aria-disabled=true] .opt-text small{color:var(--fg-off)}
+
+/* status bar: messages on the left, the headline's length and the image size on the right */
+.statusbar{flex:none;display:flex;align-items:center;gap:12px;min-height:36px;padding:8px 16px;border-top:1px solid var(--divider);font:400 12px/16px var(--ui);color:var(--fg-2)}
+.msgs{flex:1;display:flex;flex-wrap:wrap;gap:4px 24px}
+.status{display:flex;align-items:flex-start;gap:8px;margin:0;color:var(--fg)}
+.status svg{width:16px;height:16px;flex:none}
+.status.hint{color:var(--fg-2)}
+.status.ok svg{color:var(--ok)}
+.status.info svg{color:var(--accent)}
+.status.warn svg{color:var(--warn)}
+.status.bad svg{color:var(--bad)}
+.sb-item{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sb-sep{flex:none;width:1px;height:16px;background:var(--divider)}
+.count{transition:color .2s}
+.count.at{color:var(--warn)}
+.count.over{color:var(--bad)}
+.link{border:0;background:none;padding:0;color:var(--accent-text);text-decoration:none}
+.link:hover{text-decoration:underline;text-underline-offset:2px}
 
 /* on the image: image actions, cut-off warning, drop area, the editable headline */
 .imgzone{position:absolute;z-index:2}
-.imgtools{position:absolute;top:12px;right:12px;display:flex;gap:2px;padding:2px;background:var(--widget);border:1px solid var(--widget-border);border-radius:6px;box-shadow:var(--shadow);opacity:0;transition:opacity .15s}
+.imgtools,.box-tools{display:flex;gap:2px;padding:3px;background:var(--flyout);border:1px solid var(--stroke);border-radius:8px;box-shadow:var(--shadow-flyout)}
+.imgtools{position:absolute;top:12px;right:12px;opacity:0;transition:opacity .15s}
 .imgzone:hover .imgtools,.imgzone.hot .imgtools,.imgtools:focus-within{opacity:1}
 @media (hover:none){.imgtools{opacity:1}}
-.ib{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--fg);transition:background .12s}
-.ib:hover{background:rgba(255,255,255,.1)}
-.ib:focus-visible{outline-offset:-1px}
+.ib{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--fg);transition:background .083s}
+.ib:hover{background:var(--subtle-hover)}
+.ib:active{background:var(--subtle-press);color:var(--fg-2)}
+.ib:focus-visible{outline-offset:-2px}
 .ib svg{width:16px;height:16px}
-.ib.txt{display:flex;align-items:center;gap:6px;width:auto;padding:0 9px 0 7px;font:400 12px/1 var(--ui);white-space:nowrap}
-/* Redraw as code stands out: blue text and outline, no fill */
-#tocode,#tocode2{color:var(--link);box-shadow:inset 0 0 0 1px var(--link)}
-#tocode:hover,#tocode2:hover{background:rgba(77,170,252,.12)}
-.cutoff{position:absolute;border:2px dashed #f48771;border-radius:12px;pointer-events:none;display:flex;align-items:flex-start;justify-content:center}
+.ib.txt{display:flex;align-items:center;gap:8px;width:auto;padding:0 10px;white-space:nowrap}
+/* Redraw as code stands out: accent text and outline, no fill */
+#tocode,#tocode2{color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#tocode:hover,#tocode2:hover{background:var(--accent-wash)}
+#tocode:active,#tocode2:active{background:#4cc2ff14}
+.cutoff{position:absolute;z-index:4;border:2px dashed var(--bad);border-radius:12px;pointer-events:none;display:flex;align-items:center;justify-content:center;padding:16px}
 .cutoff.bleed{border-bottom:0;border-radius:12px 12px 0 0}
-.cutoff span{margin-top:12px;padding:3px 8px;border-radius:4px;background:rgba(30,10,10,.85);color:#f8a99a;font-size:12px;font-weight:600}
+/* the warning on the image, in the middle of the image area (clear of its toolbar): what's wrong and, where
+   another layout fits, a link to switch; it wraps when the area is narrow */
+.cutlab{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;max-width:100%;text-align:center;padding:6px 12px;border-radius:4px;background:var(--bad-bg);color:var(--bad);font-size:14px;line-height:20px;font-weight:600;pointer-events:auto}
+.cutlab .link{font-weight:600;text-decoration:underline;text-underline-offset:2px}
 /* the empty image area: frosted glass with a light tint (no dark shading) inside a dashed edge */
 .slot{position:absolute;z-index:2;display:grid;place-items:center;border:1.5px dashed rgba(255,255,255,.5);border-radius:12px;color:rgba(255,255,255,.92);font-size:13px;font-weight:500;cursor:pointer;transition:opacity .25s,border-color .15s,background .15s,box-shadow .15s;
   background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.05) 55%,rgba(255,255,255,.08));-webkit-backdrop-filter:blur(14px) saturate(110%);backdrop-filter:blur(14px) saturate(110%);
 }
 .slot:hover,.dragging .slot{border-color:rgba(255,255,255,.85);background:linear-gradient(160deg,rgba(255,255,255,.19),rgba(255,255,255,.08) 55%,rgba(255,255,255,.12))}
-.slot:focus-visible{outline:1px solid #fff;outline-offset:-5px}
+.slot:focus-visible{outline:2px solid #fff;outline-offset:-6px}
 .slot.bleed{border-bottom:0;border-radius:12px 12px 0 0}
 .slot>span{text-align:center;padding:0 24px;max-width:560px}
-.slot-t{display:block;font-size:clamp(13px,1.4vw,17px);font-weight:500;color:#fff}
+.slot-t{display:block;font-size:clamp(13px,1.4vw,17px);font-weight:600;color:#fff}
 .slot-h{display:block;margin-top:6px;font-size:clamp(11px,1vw,13px);font-weight:400;opacity:.75}
 /* small previews: keep only the main line */
 @container (max-width:440px){.slot-h{display:none}}
@@ -215,12 +321,12 @@ button{cursor:pointer}
 /* the Tab arrow in the gutter can be dragged to another line */
 .code-mark{position:absolute;margin:0;padding:0;border:0;border-radius:6px;background:transparent;pointer-events:auto;cursor:ns-resize;touch-action:none}
 .code-mark:hover,.code-mark.drag{background:rgba(255,255,255,.08)}
-.code-mark:focus-visible{outline:2px solid var(--focus);outline-offset:0}
+.code-mark:focus-visible{outline:2px solid var(--fg);outline-offset:0}
 /* a suggestion box's own small toolbar, on hover: move it to another line, or delete it */
-.box-tools{position:absolute;display:flex;gap:2px;padding:2px;background:var(--widget);border:1px solid var(--widget-border);border-radius:6px;box-shadow:var(--shadow);transform-origin:0 0;pointer-events:auto;opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s linear .15s}
+.box-tools{position:absolute;transform-origin:0 0;pointer-events:auto;opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s linear .15s}
 .box-tools.on{opacity:1;visibility:visible;transition:opacity .15s}
 .box-tools .grip{cursor:ns-resize;touch-action:none}
-.box-tools .grip.drag{background:rgba(255,255,255,.1)}
+.box-tools .grip.drag{background:var(--ctl-hover)}
 .code-edit ::selection{background:rgba(120,190,255,.32);color:transparent}
 /* the editable headline is laid out at canvas size (1920 wide) and scaled down, so its lines,
    caret and selection sit exactly on the type drawn in the canvas */
@@ -230,104 +336,211 @@ button{cursor:pointer}
 .hl-edit:focus,.hl-edit:focus-visible{outline:none}
 .hl-edit ::selection{background:rgba(120,190,255,.38);color:transparent}
 .hl-edit.empty::before{content:attr(data-ph);position:absolute;left:0;top:0;color:rgba(216,225,232,.5);pointer-events:none;white-space:pre}
-.dropmask{position:absolute;z-index:5;inset:-8px;display:grid;place-items:center;border:1.5px solid var(--focus);border-radius:10px;background:rgba(0,120,212,.2);color:#fff;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .15s}
+.dropmask{position:absolute;z-index:5;inset:-8px;display:grid;place-items:center;border:2px solid var(--accent);border-radius:8px;background:#4cc2ff29;color:#fff;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .15s}
 .dragging .dropmask{opacity:1}
 .load{position:absolute;z-index:4;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:5px 12px;border-radius:20px;background:rgba(8,12,20,.65);color:#e3edf5;font-size:12px;font-variant-numeric:tabular-nums;transition:opacity .3s}
 .load[hidden]{display:none}
 .load i{display:block;width:90px;height:2px;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden}
 .load b{display:block;height:100%;width:0;background:#e3edf5;transition:width .15s}
 
-/* hover names and notifications, VS Code style */
-.tip{position:fixed;z-index:60;left:0;top:0;padding:3px 8px;border-radius:4px;background:var(--widget);border:1px solid var(--widget-border);box-shadow:var(--shadow);color:var(--fg);font-size:12px;line-height:1.4;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s}
-.tip.on{opacity:1;transition-delay:.15s}
-.toast{position:fixed;right:16px;bottom:16px;z-index:60;transform:translateY(8px);padding:10px 14px;border-radius:6px;background:var(--widget);border:1px solid var(--widget-border);box-shadow:var(--shadow);color:var(--fg);font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.2,.9,.25,1);max-width:calc(100vw - 32px)}
+/* dialogs: WinUI's ContentDialog. Smoke dims the window; the dialog has a lighter top with the title and
+   message, and the buttons below, equal widths, the action first and Cancel last. It scales in from 105%. */
+.smoke{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:#0000004d;opacity:0;transition:opacity .083s linear}
+.smoke.on{opacity:1}
+.dialog{min-width:320px;max-width:min(448px,100%);background:var(--mica);border:1px solid #66757575;border-radius:8px;overflow:hidden;box-shadow:var(--shadow-dialog);transform:scale(1.05);transition:transform .25s var(--ease)}
+.smoke.on .dialog{transform:none}
+.smoke.closing .dialog{transform:scale(1.05);transition-duration:.167s}
+.dlg-top{padding:24px;background:var(--dlg-top);border-bottom:1px solid var(--card-stroke)}
+.dlg-top h2{margin:0 0 12px;font:600 20px/28px var(--ui);color:var(--fg)}
+.dlg-top p{margin:0;color:var(--fg)}
+.dlg-cmds{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;padding:24px}
+.dialog.wide{width:min(640px,100%);max-width:min(640px,100%)}
+/* the preview: the image as a LinkedIn link post shows it, in a light or dark feed. LinkedIn shows a 16:9
+   link image whole (measured from a real VS Code post: 823 x 463, nothing cropped), so the frame takes the
+   image's own shape */
+.pv-seg{flex:none;width:240px;margin:0 0 16px}
+#dlg-preview-t{position:relative;top:-5px}
+/* Sizes in LinkedIn's own pixels: the feed post is 555 px wide, so 1u = 1/555 of the post's width.
+   That keeps the logo, text and spacing in the same proportions as a real post at any dialog size. */
+.pv-post{container-type:inline-size;--u:calc(100cqw / 555);--pv-bg:#fff;--pv-fg:#000000e6;--pv-sub:#00000099;--pv-soft:#0000001a;background:var(--pv-bg);color:var(--pv-fg);border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px #0000001a}
+.pv-post.dark{--pv-bg:#1d2226;--pv-fg:#ffffffe6;--pv-sub:#ffffff99;--pv-soft:#ffffff1a}
+.pv-head{display:flex;align-items:center;gap:calc(10 * var(--u));padding:calc(12 * var(--u)) calc(16 * var(--u)) 0}
+.pv-logo{flex:none;width:calc(48 * var(--u));height:calc(48 * var(--u));display:grid;place-items:center}
+.pv-logo img{display:block;width:calc(33 * var(--u));height:calc(33 * var(--u))}
+.pv-logo.none{border-radius:4px;background:var(--pv-soft)}
+.pv-logo.none img{display:none}
+.pv-lines{flex:1;min-width:0;display:grid}
+.pv-lines b{font-size:calc(14 * var(--u));line-height:calc(20 * var(--u));font-weight:600}
+.pv-lines span{font-size:calc(12 * var(--u));line-height:calc(16 * var(--u));color:var(--pv-sub)}
+/* placeholders for what's written on LinkedIn, drawn like Fluent 2 skeleton items: rectangles with 4px corners in the
+   translucent stencil color (colorNeutralStencil1Alpha), 12 px tall for 14/20 text so each sits in its own 20 px line.
+   Static: nothing is loading, so there's no wave. */
+.pv-text{display:grid;gap:calc(8 * var(--u));padding:calc(30 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u))}
+.pv-text i{display:block;height:calc(12 * var(--u));border-radius:4px;background:var(--pv-soft)}
+.pv-img{aspect-ratio:var(--ar,1.7778);overflow:hidden;background:#0b1d33}
+.pv-img img{display:block;width:100%;height:100%;object-fit:cover}
+.pv-card{display:grid;padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(12 * var(--u));font-size:calc(14 * var(--u));line-height:calc(20 * var(--u))}
+.pv-card b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pv-card b.ph{display:block;width:70%;height:calc(12 * var(--u));margin:calc(4 * var(--u)) 0;border-radius:4px;background:var(--pv-soft)}
+.pv-card span{font-size:calc(12 * var(--u));line-height:calc(16 * var(--u));color:var(--pv-sub)}
+.dlg-top .pv-note{margin:12px 0 0;color:var(--fg-2);font-size:12px;line-height:16px}
+.dialog.wide .dlg-top{max-height:calc(100vh - 160px);overflow:auto}
+
+/* tooltips and notifications */
+.tip{position:fixed;z-index:60;left:0;top:0;max-width:320px;padding:5px 8px 7px;border-radius:4px;background:var(--flyout);border:1px solid var(--flyout-stroke);box-shadow:var(--shadow-tip);color:var(--fg);font:400 12px/16px var(--ui);white-space:normal;overflow-wrap:anywhere;pointer-events:none;opacity:0;transition:opacity .083s}
+.tip.on{opacity:1;transition-delay:.3s}
+.toast{position:fixed;right:16px;bottom:52px;z-index:60;transform:translateY(8px);padding:12px 16px;border-radius:8px;background:var(--flyout);border:1px solid var(--flyout-stroke);box-shadow:var(--shadow-flyout);color:var(--fg);opacity:0;pointer-events:none;transition:opacity .167s,transform .25s var(--ease);max-width:calc(100vw - 32px)}
 .toast.on{opacity:1;transform:none}
 
-@media (max-width:860px),(max-height:520px){
+/* small windows: the page scrolls, and the code panel goes under the image */
+@media (max-width:900px),(max-height:600px){
 html,body,.app{height:auto}
-.stage{padding:20px max(12px,3vw) 28px}
-.fit{container-type:normal}
-.work,.work.has-codebar{width:100%}
+body{overflow:auto}
+.workspace{padding:16px}
+.canvas-area{container-type:inline-size}
+.group{flex-direction:column;align-items:stretch;width:100%}
+.work{width:100%}
+.pane{width:auto;max-height:none}
+.titlebar{flex-wrap:wrap;height:auto;padding-top:8px;padding-bottom:8px}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<div class="app">
-  <main class="stage" id="stage">
-    <div class="fit">
-      <div class="work">
-        <header class="pagehead">
-          <h1 id="apptitle"><span>VS Code</span><span>Asset generator</span></h1>
-          <span class="vh" id="lab-format">Asset</span>
-          <button class="dd dd-fmt" id="dd-format" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lab-format dd-format-name"></button>
-        </header>
-        <div class="toolbar" role="toolbar" aria-label="Design">
-          <div class="tb-group tb-layout"><span class="vh" id="lab-layout">Layout</span><button class="dd" id="dd-layout" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lab-layout dd-layout-name"></button></div>
-          <div class="tb-group"><span class="tb-label" id="lab-color">Color</span><div class="swatches" id="colors" role="radiogroup" aria-labelledby="lab-color"></div></div>
-          <div class="tb-group"><span class="tb-label" id="lab-texture">Texture</span><div class="swatches" id="textures" role="radiogroup" aria-labelledby="lab-texture"></div></div>
-        </div>
-        <div class="toolbar codebar" id="codebar" role="toolbar" aria-label="Code" hidden>
-          <div class="tb-group tb-code">
-            <span class="code-state" id="codestate" hidden><span class="spin" aria-hidden="true"></span>Reading</span>
-            <div class="seg" id="codeview" role="radiogroup" aria-label="Show"><button role="radio" data-v="code">Redrawn</button><button role="radio" data-v="shot">Original</button></div>
-            <button class="tb-btn" id="coderetry" data-tip="Read the screenshot again" aria-label="Read the screenshot again" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 0 1 9.6-3.6L13.5 6"/><path d="M13.5 2.5V6H10"/><path d="M13.5 8a5.5 5.5 0 0 1-9.6 3.6L2.5 10"/><path d="M2.5 13.5V10H6"/></svg></button>
-          </div>
-          <div class="tb-group"><span class="tb-label" id="lab-size">Text size</span>
-            <div class="step" role="group" aria-labelledby="lab-size">
-              <button class="tb-btn" id="fs-dn" data-tip="Smaller" aria-label="Smaller text"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M3.5 8h9"/></svg></button>
-              <input type="range" id="fs-r" min="11" max="40" step="1" aria-labelledby="lab-size" data-tip="Double-click for the standard size">
-              <button class="tb-btn" id="fs-up" data-tip="Larger" aria-label="Larger text"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M3.5 8h9M8 3.5v9"/></svg></button>
-            </div></div>
-          <div class="tb-group"><span class="tb-label" id="lab-lh">Line height</span>
-            <div class="step" role="group" aria-labelledby="lab-lh">
-              <button class="tb-btn" id="lh-dn" data-tip="Tighter" aria-label="Tighter line height"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M3.5 8h9"/></svg></button>
-              <input type="range" id="lh-r" min="1.2" max="2.6" step="0.1" aria-labelledby="lab-lh" data-tip="Double-click for the standard line height">
-              <button class="tb-btn" id="lh-up" data-tip="Looser" aria-label="Looser line height"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M3.5 8h9M8 3.5v9"/></svg></button>
-            </div></div>
-          <div class="tb-group"><span class="tb-label" id="lab-sugg">Accent</span><div class="swatches" id="sugg" role="radiogroup" aria-labelledby="lab-sugg"></div></div>
-          <div class="tb-group"><span class="tb-label" id="lab-remv">Removed</span><div class="swatches" id="remv" role="radiogroup" aria-labelledby="lab-remv"></div></div>
-        </div>
-        <div class="proof" id="proof">
-          <canvas id="out" width="1920" height="1080" aria-label="Preview of the image"></canvas>
-          <canvas id="ghost" width="1920" height="1080" aria-hidden="true"></canvas>
-          <div class="cutoff" id="cutoff" hidden><span id="cutofftxt">Cut off: too wide for this layout</span></div>
-          <div class="slot" id="slot" role="button" tabindex="0" aria-label="Add an image" hidden><span><span class="slot-t">Drop image here</span><span class="slot-h" id="slothint"></span></span></div>
-          <div class="imgzone" id="imgzone" hidden>
-            <div class="imgtools">
-              <button class="ib txt" id="tocode" aria-label="Redraw as code" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M9 3l-2 10"/></svg><span>Redraw as code</span></button>
-              <button class="ib" id="addpair" data-tip="Add a second image to show side by side" aria-label="Add a second image to show side by side" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"><rect x="1.5" y="3" width="5.5" height="10" rx="1"/><rect x="9" y="3" width="5.5" height="10" rx="1" stroke-dasharray="1.6 1.4"/><path d="M11.75 6.4v3.2M10.15 8h3.2" stroke-linecap="round"/></svg></button>
-              <button class="ib" id="replace" data-tip="Replace image" aria-label="Replace image"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 0 1 9.6-3.6L13.5 6"/><path d="M13.5 2.5V6H10"/><path d="M13.5 8a5.5 5.5 0 0 1-9.6 3.6L2.5 10"/><path d="M2.5 13.5V10H6"/></svg></button>
-              <button class="ib" id="remove" data-tip="Remove image" aria-label="Remove image"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
-            </div>
-          </div>
-          <div class="imgzone" id="imgzone2" hidden>
-            <div class="imgtools">
-              <button class="ib txt" id="tocode2" aria-label="Redraw the right image as code" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M9 3l-2 10"/></svg><span>Redraw as code</span></button>
-              <button class="ib" id="replace2" data-tip="Replace the right image" aria-label="Replace the right image"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 0 1 9.6-3.6L13.5 6"/><path d="M13.5 2.5V6H10"/><path d="M13.5 8a5.5 5.5 0 0 1-9.6 3.6L2.5 10"/><path d="M2.5 13.5V10H6"/></svg></button>
-              <button class="ib" id="remove2" data-tip="Remove the right image" aria-label="Remove the right image"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
-            </div>
-          </div>
-          <div class="code-layer" id="codelayer"></div>
-          <div class="hl-layer" id="hllayer"><div class="hl-edit" id="hledit" contenteditable="true" role="textbox" aria-label="Headline" aria-multiline="false" spellcheck="true" data-ph="Type a headline"></div></div>
-          <div class="load" id="load" hidden><span id="loadtxt">Loading background</span><i><b id="loadbar"></b></i></div>
-          <div class="dropmask">Drop to add the image</div>
-        </div>
-        <div class="foot">
-          <span class="count" id="count"></span>
-          <div class="msgs"><p class="status" id="status" aria-live="polite"></p><p class="status" id="imgnote" aria-live="polite" hidden></p></div>
-          <div class="acts">
-            <button class="btn sec" id="copy" data-tip="Copy the image to paste it anywhere"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg>Copy</button>
-            <button class="btn pri" id="download"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M3 13.5h10"/></svg>Download PNG</button>
-          </div>
-        </div>
+<div class="app" id="app">
+  <header class="titlebar">
+    <h1 id="apptitle"><b>VS Code</b> Asset generator</h1>
+    <span class="spacer"></span>
+    <button class="cmd" id="tbtoggle" aria-controls="assetbar" aria-expanded="true"><span>Hide toolbar</span></button>
+    <span class="vh" id="lab-format">Asset</span>
+    <button class="dd dd-fmt" id="dd-format" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lab-format dd-format-name"></button>
+    <span class="vh" id="lab-theme">Settings: theme</span>
+    <button class="dd dd-gear" id="dd-theme" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lab-theme dd-theme-name" data-tip="Settings"></button>
+  </header>
+  <main class="workspace" id="stage">
+    <div class="canvas-area">
+     <div class="group">
+     <div class="work">
+      <div class="asset-bar" id="assetbar" role="toolbar" aria-label="Blog thumbnail">
+        <span class="vh" id="lab-layout">Layout</span>
+        <button class="dd tb-dd" id="dd-layout" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lab-layout dd-layout-name"></button>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <span class="vh" id="lab-color">Color</span>
+        <button class="dd tb-dd" id="dd-color" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lab-color dd-color-name"></button>
+        <span class="vh" id="lab-texture">Texture</span>
+        <button class="dd tb-dd" id="dd-texture" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lab-texture dd-texture-name"></button>
+        <button class="tb-ib" id="texshuffle" aria-label="New arrangement" data-tip="New arrangement"><i class="fi" data-icon="shuffle"></i></button>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <a class="tb-link" id="askcopilot" href="https://github.com/copilot" target="_blank" rel="noopener" data-tip="Get headline ideas and a spelling check in GitHub Copilot (opens in a new tab)">Ask Copilot<i class="fi" data-icon="open"></i></a>
+        <span class="spacer"></span>
+        <button class="tb-ib" id="reset" aria-label="Reset" data-tip="Reset" aria-haspopup="dialog"><i class="fi" data-icon="reset"></i></button>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <button class="tb-ib" id="preview" aria-label="Preview" data-tip="Preview in a post" aria-haspopup="dialog"><i class="fi" data-icon="eye"></i></button>
+        <button class="tb-ib" id="share" aria-label="Share" data-tip="Share" hidden><i class="fi" data-icon="share"></i></button>
+        <button class="tb-ib" id="copy" aria-label="Copy image" data-tip="Copy image"><i class="fi" data-icon="copy"></i></button>
+        <button class="tb-ib" id="download" aria-label="Download PNG"><i class="fi" data-icon="download"></i></button>
       </div>
+      <div class="proof" id="proof">
+        <canvas id="out" width="1920" height="1080" aria-label="Preview of the image"></canvas>
+        <canvas id="ghost" width="1920" height="1080" aria-hidden="true"></canvas>
+        <div class="cutoff" id="cutoff" hidden><span class="cutlab"><span id="cutofftxt">Cut off: too wide for this layout</span><button class="link" id="cutoffalt" hidden></button></span></div>
+        <div class="slot" id="slot" role="button" tabindex="0" aria-label="Add an image" hidden><span><span class="slot-t">Drop image here</span><span class="slot-h" id="slothint"></span></span></div>
+        <div class="imgzone" id="imgzone" hidden>
+          <div class="imgtools">
+            <button class="ib txt" id="tocode" aria-label="Redraw as code" hidden><i class="fi" data-icon="code"></i><span>Redraw as code</span></button>
+            <button class="ib" id="addpair" data-tip="Add a second image to show side by side" aria-label="Add a second image to show side by side" hidden><i class="fi" data-icon="pair"></i></button>
+            <button class="ib" id="replace" data-tip="Replace image" aria-label="Replace image"><i class="fi" data-icon="swap"></i></button>
+            <button class="ib" id="remove" data-tip="Remove image" aria-label="Remove image"><i class="fi" data-icon="delete"></i></button>
+          </div>
+        </div>
+        <div class="imgzone" id="imgzone2" hidden>
+          <div class="imgtools">
+            <button class="ib txt" id="tocode2" aria-label="Redraw the right image as code" hidden><i class="fi" data-icon="code"></i><span>Redraw as code</span></button>
+            <button class="ib" id="replace2" data-tip="Replace the right image" aria-label="Replace the right image"><i class="fi" data-icon="swap"></i></button>
+            <button class="ib" id="remove2" data-tip="Remove the right image" aria-label="Remove the right image"><i class="fi" data-icon="delete"></i></button>
+          </div>
+        </div>
+        <div class="code-layer" id="codelayer"></div>
+        <div class="hl-layer" id="hllayer"><div class="hl-edit" id="hledit" contenteditable="true" role="textbox" aria-label="Headline" aria-multiline="false" spellcheck="true" data-ph="Type a headline"></div></div>
+        <div class="load" id="load" hidden><span id="loadtxt">Loading background</span><i><b id="loadbar"></b></i></div>
+        <div class="dropmask">Drop to add the image</div>
+      </div>
+     </div>
+    <aside class="pane" id="codebar" aria-labelledby="lab-code" hidden>
+     <div class="pane-sec">
+      <h2 id="lab-code">Code snippet</h2>
+      <div class="tb-group tb-code">
+        <span class="code-state" id="codestate" hidden><span class="spin" aria-hidden="true"></span>Reading the code</span>
+        <button class="btn" id="codecancel" hidden>Cancel</button>
+        <div class="seg" id="codeview" role="radiogroup" aria-label="Show"><button role="radio" data-v="code">Redrawn</button><button role="radio" data-v="shot">Original</button></div>
+        <button class="btn" id="coderetry" hidden><i class="fi" data-icon="sync"></i>Read again</button>
+      </div>
+     </div>
+     <div class="pane-sec">
+      <div class="tb-group"><span class="tb-label" id="lab-size">Text size</span>
+        <div class="step" role="group" aria-labelledby="lab-size">
+          <button class="tb-btn" id="fs-dn" data-tip="Smaller" aria-label="Smaller text"><i class="fi" data-icon="subtract"></i></button>
+          <input type="range" id="fs-r" min="11" max="40" step="1" aria-labelledby="lab-size" data-tip="Double-click for the standard size">
+          <button class="tb-btn" id="fs-up" data-tip="Larger" aria-label="Larger text"><i class="fi" data-icon="add"></i></button>
+        </div></div>
+      <div class="tb-group"><span class="tb-label" id="lab-lh">Line height</span>
+        <div class="step" role="group" aria-labelledby="lab-lh">
+          <button class="tb-btn" id="lh-dn" data-tip="Tighter" aria-label="Tighter line height"><i class="fi" data-icon="subtract"></i></button>
+          <input type="range" id="lh-r" min="1.2" max="2.6" step="0.1" aria-labelledby="lab-lh" data-tip="Double-click for the standard line height">
+          <button class="tb-btn" id="lh-up" data-tip="Looser" aria-label="Looser line height"><i class="fi" data-icon="add"></i></button>
+        </div></div>
+     </div>
+     <div class="pane-sec">
+      <div class="tb-group"><span class="tb-label" id="lab-sugg">Accent</span><div class="swatches" id="sugg" role="radiogroup" aria-labelledby="lab-sugg"></div></div>
+      <div class="tb-group"><span class="tb-label" id="lab-remv">Removed</span><div class="swatches" id="remv" role="radiogroup" aria-labelledby="lab-remv"></div></div>
+     </div>
+    </aside>
+     </div>
     </div>
   </main>
+  <footer class="statusbar">
+    <div class="msgs"><p class="status" id="status" aria-live="polite"></p><p class="status" id="imgnote" aria-live="polite" hidden></p></div>
+    <span class="sb-item count" id="count"></span>
+    <span class="sb-sep" aria-hidden="true"></span>
+    <span class="sb-item" id="dims"></span>
+  </footer>
+</div>
+<div class="smoke" id="dlg-reset" hidden>
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlg-reset-t" aria-describedby="dlg-reset-b">
+    <div class="dlg-top">
+      <h2 id="dlg-reset-t">Reset this thumbnail?</h2>
+      <p id="dlg-reset-b">This removes the image and your headline. The layout, color and texture stay as they are.</p>
+    </div>
+    <div class="dlg-cmds">
+      <button class="btn accent" data-r="primary">Reset</button>
+      <button class="btn" data-r="close">Cancel</button>
+    </div>
+  </div>
+</div>
+<div class="smoke" id="dlg-preview" hidden>
+  <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="dlg-preview-t">
+    <div class="dlg-top">
+      <h2 id="dlg-preview-t">Preview</h2>
+      <div class="seg pv-seg" id="pvtheme" role="radiogroup" aria-label="Feed"><button role="radio" data-v="light">Light feed</button><button role="radio" data-v="dark">Dark feed</button></div>
+      <div class="pv-post" id="pvpost">
+        <div class="pv-head"><span class="pv-logo" id="pvlogobox"><img id="pvlogo" alt=""></span><span class="pv-lines"><b id="pvname"></b><span id="pvfollowers"></span></span></div>
+        <div class="pv-text" aria-hidden="true"><i></i><i style="width:62%"></i></div>
+        <div class="pv-img"><img id="pvimg" alt=""></div>
+        <div class="pv-card"><b id="pvtitle"></b><span id="pvdomain"></span></div>
+      </div>
+      <p class="pv-note" id="pvnote"></p>
+    </div>
+    <div class="dlg-cmds">
+      <button class="btn accent" data-r="primary"><i class="fi" data-icon="download"></i>Download PNG</button>
+      <button class="btn" data-r="secondary" id="pvshare"><i class="fi" data-icon="share"></i>Share</button>
+      <button class="btn" data-r="close">Close</button>
+    </div>
+  </div>
 </div>
 <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="system/icons.js"></script>
 <script src="system/textures.js"></script>
 <script src="system/code.js"></script>
 <script src="system/ocr.js"></script>
@@ -337,19 +550,38 @@ const $ = s => document.querySelector(s);
 const SAMPLE_TEXT = 'Write your own headline to export';
 const OLD_SAMPLES = ['Technical report on the unified GitHub Copilot inline suggestions model', 'Your headline goes here', 'Your title goes here'];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* theme: Dark unless someone picks Light, or the system's setting, in Settings */
+const lightQ = matchMedia('(prefers-color-scheme: light)');
+function applyTheme(){
+  let t = 'dark'; try { t = JSON.parse(localStorage.getItem('asset-gen:ui:theme')) || 'dark'; } catch (e) {}
+  const light = t === 'light' || (t === 'system' && lightQ.matches);
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+}
+applyTheme(); lightQ.addEventListener('change', applyTheme);
 const store = {
   get(k){ try { return JSON.parse(localStorage.getItem('asset-gen:' + k)); } catch (e) { return null; } },
   set(k, v){ try { localStorage.setItem('asset-gen:' + k, JSON.stringify(v)); } catch (e) {} }
 };
-const ICON = {   /* 16px line icons in the spirit of VS Code's codicons */
-  ok: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7"/></svg>',
-  warn: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2 14.2 13H1.8z"/><path d="M8 6.4v3.2M8 11.4h.01"/></svg>',
-  bad: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><circle cx="8" cy="8" r="5.9"/><path d="m5.9 5.9 4.2 4.2M10.1 5.9l-4.2 4.2"/></svg>',
-  chev: '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>',
-  edit: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 2.9l2.5 2.5-7.6 7.6H3v-2.5z"/><path d="m9.2 4.3 2.5 2.5"/></svg>',
-  image: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10" rx="1"/><circle cx="5.8" cy="6.3" r="1"/><path d="m14 10.5-3.5-3.5L4 13"/></svg>',
-  tick: '<svg class="tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7"/></svg>'
+/* icons: Fluent UI System Icons (system/icons.js); <i class="fi" data-icon="…"> gets the icon of that name */
+const FI = window.FluentIcons || {}, fi = n => FI[n] || '';
+document.querySelectorAll('i.fi[data-icon]').forEach(el => { el.innerHTML = fi(el.dataset.icon); });
+const ICON = {   /* status icons are the filled ones, colored by kind, as in a Windows info bar */
+  ok: fi('ok'), warn: fi('warn'), bad: fi('bad'), edit: fi('info'), image: fi('info'),
+  chev: fi('chevron').replace('<svg ', '<svg class="chev" '),
+  tick: fi('check').replace('<svg ', '<svg class="tick" ')
 };
+
+/* ---------- the asset's toolbar can be hidden and shown, as in Paint (the code panel goes with it) ---------- */
+const appEl = $('#app'), tbBtn = $('#tbtoggle');
+function showToolbar(on, keep = true){
+  appEl.classList.toggle('tb-off', !on);
+  $('#assetbar').inert = !on;
+  tbBtn.setAttribute('aria-expanded', String(on));
+  tbBtn.querySelector('span').textContent = on ? 'Hide toolbar' : 'Show toolbar';
+  if (keep) store.set('ui:toolbar', on);
+}
+tbBtn.addEventListener('click', () => { hideTip(); showToolbar(appEl.classList.contains('tb-off')); });
+showToolbar(store.get('ui:toolbar') !== false, false);
 
 let V = null, F = null, capH = 62, wmCapH = 30, downloads = null;
 const FAM = { headline: 'Inter', wordmark: 'Inter' }, FSRC = { headline: '', wordmark: '' };
@@ -419,9 +651,11 @@ async function loadRole(role){
     } catch (e) {}
   }
   if (spec.useAppleSystemFont && isApple) { FAM[role] = 'system-ui'; FSRC[role] = spec.name; return; }
+  /* the font's own file (spec.file), or the fallback file for a font that's only used where it's installed */
+  const own = !!spec.file, file = own ? spec.file : spec.fallback.file, adj = (own ? spec.sizeAdjust : spec.fallback.sizeAdjust) || 1;
   try {
-    const f = new FontFace(fam, `url(${spec.fallback.file})`, { weight: String(spec.weight), sizeAdjust: (spec.fallback.sizeAdjust * 100) + '%' });
-    await f.load(); document.fonts.add(f); FAM[role] = `"${fam}"`; FSRC[role] = spec.fallback.name;
+    const f = new FontFace(fam, `url(${file})`, { weight: String(spec.weight), sizeAdjust: (adj * 100) + '%' });
+    await f.load(); document.fonts.add(f); FAM[role] = `"${fam}"`; FSRC[role] = own ? spec.name : spec.fallback.name;
   } catch (e) { FAM[role] = 'Inter'; FSRC[role] = 'Inter'; }
 }
 async function loadFont(){
@@ -535,8 +769,8 @@ function getBase(){
   if (tex) { x.save(); tex(x, { width: W, height: H, tint: bg.textureTint, seed: S.seed, scale: W / 1920, p: V.textures.find(t => t.id === S.tex) }); x.restore(); }
   baseKey = key; return base;
 }
-/* shape rules, set per layout in the format file: Layout 1 takes single images at least minRatio
-   wide (2:1), Layout 2 takes images narrower than maxRatio. Outside that, the image is outlined in
+/* shape rules, set per layout in the format file: Wide takes single images at least minRatio
+   wide (2:1), Square takes images narrower than maxRatio. Outside that, the image is outlined in
    red and export is blocked. Side by side images are always fine. Redrawn code is judged by the
    shape of the code itself. */
 const aspect = img => useCode(img) ? codeAspect(img) : img.w / img.h;
@@ -636,6 +870,8 @@ function drawOverlays(){
     Object.assign(cut.style, { left: A.x / W * 100 + '%', top: A.y / H * 100 + '%', width: A.width / W * 100 + '%', height: (bleed ? H - A.y : A.height) / H * 100 + '%' });
     cut.classList.toggle('bleed', bleed);
     $('#cutofftxt').textContent = ts ? 'Too square for this layout' : useCode(S.image) ? 'Too wide for this layout' : 'Cut off: too wide for this layout';
+    const alt = shapeAlt(L, ts ? 'square' : 'wide'), b = $('#cutoffalt');
+    b.hidden = !alt; if (alt) { b.textContent = `Switch to ${alt.name}`; b.onclick = () => chooseLayout(alt.id); }
   }
   Object.assign(slot.style, { left: A.x / W * 100 + '%', top: A.y / H * 100 + '%', width: A.width / W * 100 + '%', height: (bleed ? H - A.y : A.height) / H * 100 + '%' });
   slot.classList.toggle('bleed', bleed);
@@ -682,11 +918,12 @@ function makeDD(key){
   dds[key] = dd; return dd;
 }
 function fillDD(dd, items, value){
-  dd.items = items; dd.menu.textContent = ''; dd.menu.classList.toggle('plain', !items.some(x => x.thumb));
+  dd.items = items; dd.menu.textContent = ''; dd.menu.classList.toggle('plain', !items.some(x => x.thumb || x.dot)); dd.menu.classList.toggle('dots', items.some(x => x.dot));
   items.forEach((it, i) => {
     const o = document.createElement('div');
     o.className = 'opt'; o.id = `${dd.menu.id}-${i}`; o.setAttribute('role', 'option');
-    if (it.thumb) { const t = document.createElement('span'); t.className = 'thumb'; t.appendChild(it.thumb()); o.appendChild(t); }
+    if (it.dot) o.appendChild(colorDot(it.dot));
+    else if (it.thumb) { const t = document.createElement('span'); t.className = 'thumb'; t.appendChild(it.thumb()); o.appendChild(t); }
     const nm = document.createElement('span'); nm.className = 'opt-text'; nm.textContent = it.name;
     if (it.desc) { const d = document.createElement('small'); d.textContent = it.desc; nm.appendChild(d); }
     if (it.disabled) o.setAttribute('aria-disabled', 'true');
@@ -701,9 +938,12 @@ function setValue(dd, id){
   dd.value = id;
   const it = dd.items.find(x => x.id === id) || dd.items[0];
   dd.trig.textContent = '';
-  if (it.thumb) { const t = document.createElement('span'); t.className = 'thumb'; t.appendChild(it.thumb()); dd.trig.appendChild(t); }
-  const nm = document.createElement('span'); nm.className = 'name'; nm.id = `dd-${dd.key}-name`; nm.textContent = it.name;
-  dd.trig.append(nm); dd.trig.insertAdjacentHTML('beforeend', ICON.chev);
+  if (dd.face) dd.face(dd.trig, it);   /* (a drop-down can draw its own face; its name is then for screen readers only) */
+  else if (it.dot) dd.trig.appendChild(colorDot(it.dot));
+  else if (dd.icon) dd.trig.insertAdjacentHTML('beforeend', `<i class="fi">${fi(dd.icon)}</i>`);
+  else if (it.thumb && !dd.textOnly) { const t = document.createElement('span'); t.className = 'thumb'; t.appendChild(it.thumb()); dd.trig.appendChild(t); }
+  const nm = document.createElement('span'); nm.className = dd.face ? 'name vh' : 'name'; nm.id = `dd-${dd.key}-name`; nm.textContent = it.name;
+  dd.trig.append(nm); if (!dd.noChev) dd.trig.insertAdjacentHTML('beforeend', ICON.chev);
   [...dd.menu.children].forEach((o, i) => o.setAttribute('aria-selected', String(dd.items[i].id === id)));
 }
 function setActive(dd, i){
@@ -713,7 +953,7 @@ function setActive(dd, i){
 }
 function placeDD(dd){
   const r = dd.trig.getBoundingClientRect(), m = dd.menu;
-  const mw = Math.min(innerWidth - 16, Math.max(r.width, 300));
+  const mw = Math.min(innerWidth - 16, Math.max(r.width, dd.minW || 300));
   m.style.width = mw + 'px';
   m.style.left = Math.max(8, Math.min(r.right > innerWidth * 0.6 ? r.right - mw : r.left, innerWidth - mw - 8)) + 'px';
   const below = innerHeight - r.bottom, h = m.offsetHeight;
@@ -769,27 +1009,16 @@ function swatchGroup(box, items, paint, onPick){
   };
 }
 function markSwatch(box, id){ for (const b of box.children) { const on = b.dataset.id === id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; } }
-function paintTexture(b, t){   /* a small patch of the texture on the current color; picks a busy patch so it reads at swatch size */
-  const W = 120, H = 80, bg = bgDef(), fn = window.BrandTextures && window.BrandTextures[t.id], sc = t.swatchScale || 1.4;   /* (a texture can set its own scale for the swatch) */
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d', { willReadFrequently: true });
-  const base = () => { const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, bg.swatch[0]); g.addColorStop(1, bg.swatch[1]); x.globalAlpha = 1; x.fillStyle = g; x.fillRect(0, 0, W, H); };
-  let best = null;
-  for (let i = 0; fn && i < 6; i++) {
-    base(); x.save(); fn(x, { width: W, height: H, tint: bg.textureTint, seed: S.seed + i * 17, scale: sc, p: t }); x.restore();
-    const d = x.getImageData(0, 0, W, H).data; let ink = 0;
-    for (let j = 0; j < d.length; j += 16) ink += d[j] + d[j + 1] + d[j + 2];
-    if (!best || ink > best.ink) best = { ink, seed: S.seed + i * 17 };
-  }
-  base(); if (fn) { x.save(); fn(x, { width: W, height: H, tint: bg.textureTint, seed: best.seed, scale: sc, p: t }); x.restore(); }
-  b.textContent = ''; b.appendChild(c);
+/* color and texture: drop-downs on the asset's toolbar (color with a dot, texture with its icon) */
+function colorDot(c){ const d = document.createElement('span'); d.className = 'cdot'; d.style.setProperty('--c', c); d.setAttribute('aria-hidden', 'true'); return d; }
+const fillColors = () => fillDD(dds.color, V.backgrounds.map(bg => ({ id: bg.id, name: bg.name, dot: bg.swatchColor })), S.bg);
+const fillTextures = () => fillDD(dds.texture, V.textures.map(t => ({ id: t.id, name: t.name })), S.tex);
+/* Shuffle names the texture it rearranges */
+function texMain(){
+  const t = V.textures.find(x => x.id === S.tex), b = $('#texshuffle');
+  b.dataset.tip = `New arrangement of ${t.name}`; b.setAttribute('aria-label', `New arrangement of ${t.name}`);
 }
-function buildSwatches(){
-  swatchGroup($('#colors'), V.backgrounds, (b, bg) => { b.style.setProperty('--c', bg.swatchColor); b.innerHTML = '<i></i>'; }, chooseBg);
-  swatchGroup($('#textures'), V.textures, paintTexture, chooseTex);
-  markSwatch($('#colors'), S.bg); markSwatch($('#textures'), S.tex); texTips(); textureRing();
-}
-const textureRing = () => $('#textures').style.setProperty('--ring', bgDef().swatchColor);
+function buildSwatches(){ fillColors(); fillTextures(); texMain(); }
 function refreshMenus(){ fillLayouts(); buildSwatches(); }
 
 /* names on hover, kept outside the toolbar so they're never clipped */
@@ -815,7 +1044,7 @@ function altLayout(text, cur){
   return (ok.find(x => x.l.image.suits === cur.image.suits) || ok[0] || {}).l;
 }
 function setStatus(kind, msg, alt){
-  const el = $('#status'); el.className = 'status ' + kind; el.innerHTML = ({ ok: ICON.ok, info: ICON.edit, warn: ICON.warn, bad: ICON.bad })[kind] || ICON.warn;
+  const el = $('#status'); el.className = 'status ' + kind; el.innerHTML = kind === 'hint' ? '' : ({ ok: ICON.ok, info: ICON.edit, warn: ICON.warn, bad: ICON.bad })[kind] || ICON.warn;   /* (a hint is plain text: nothing is wrong yet) */
   const sp = document.createElement('span'); sp.textContent = msg; el.appendChild(sp);
   if (alt) { const b = document.createElement('button'); b.className = 'link'; b.textContent = `Switch to ${alt.name}`; b.onclick = () => chooseLayout(alt.id); sp.append(' '); sp.appendChild(b); }
 }
@@ -823,11 +1052,15 @@ function updateHeadline(){
   const L = layout();
   S.res = breakHeadline(S.text, L);
   const len = tidy(S.text).length;
-  $('#count').textContent = `${len} / ${L.charLimit}`; $('#count').classList.toggle('over', len > L.charLimit);
+  const over = len > L.charLimit;
+  $('#count').textContent = `${len} / ${L.charLimit} characters`; $('#count').classList.toggle('over', over); $('#count').classList.toggle('at', len === L.charLimit);
   const r = S.res;
-  if (S.text === SAMPLE_TEXT && document.activeElement !== ed) setStatus('info', 'This is a sample headline. Click it on the image to write your own.');
-  else if (r.status === 'empty') setStatus('warn', 'Add a headline to export.');
+  /* a new page (the sample headline) or an empty one gets a quiet hint, not a warning */
+  if (S.text === SAMPLE_TEXT || r.status === 'empty') setStatus('hint', `Add a headline${S.image ? '' : ' and an image'} to export.`);
+  /* (only after switching to a layout with a lower limit: typing can't go past it) */
+  else if (over) setStatus('bad', `Too long for ${L.name}: ${len} of ${L.charLimit} characters. Shorten it.`, F.layouts.find(l => l.id !== L.id && len <= l.charLimit && ['ok', 'widow'].includes(breakHeadline(S.text, l).status)));
   else if (r.status === 'too-long') setStatus('bad', r.extendedTried ? `Too long for ${linesLabel(L)}, even using column ${r.extendedTried}. Shorten it.` : `Too long for ${linesLabel(L)}. Shorten it.`, altLayout(S.text, L));
+  else if (limitHit) setStatus('warn', `Headlines can be up to ${L.charLimit} characters in ${L.name}.`);
   else if (r.status === 'too-short') setStatus('bad', `Too short to fill ${linesLabel(L)}. Add a few words.`, altLayout(S.text, L));
   else if (r.status === 'widow') setStatus('warn', 'The last line is a single word. Try rewording.');
   else if (r.fragment) {
@@ -837,7 +1070,7 @@ function updateHeadline(){
   }
   else if (r.extended) setStatus('ok', `Fits on ${plural(r.lines.length)} by using column ${r.extended}, the exception for long titles.`);
   else setStatus('ok', `Fits on ${plural(r.lines.length)}${r.lines.length > 1 ? ' with no widow' : ''}.`);
-  if (S.image) imageNote();
+  imageNote();
   updateActions();
 }
 /* ---------- headline editor: type straight onto the image ----------
@@ -912,11 +1145,27 @@ const hist = { undo: [], redo: [], kind: '', at: 0 };
 function snap(){ const c = domRead(); return { text: S.text, a: c.a ?? S.text.length, f: c.f ?? S.text.length }; }
 function commitText(){ updateHeadline(); render(false); save(); }
 function apply(text, a, f){ S.text = text; commitText(); renderEditor(false); setSel(a, f); }
+let limitHit = false;   /* someone tried to type or paste past the layout's character limit */
 function edit(a, b, ins, kind){
+  ins = (ins || '').replace(/\s+/g, ' ');
+  limitHit = false;
+  if (ins) {
+    /* the headline stops at the layout's limit, like a Windows text box's MaxLength. A paste is cut to
+       what fits, at a word break where it can be; typing past the limit does nothing, and the status says why */
+    const lim = layout().charLimit, fits = x => tidy(S.text.slice(0, a) + x + S.text.slice(b)).length <= lim;
+    if (!fits(ins)) {
+      let lo = 0, hi = ins.length;
+      while (lo < hi) { const m = (lo + hi + 1) >> 1; if (fits(ins.slice(0, m))) lo = m; else hi = m - 1; }
+      let cut = ins.slice(0, lo);
+      if (ins.length > 1 && /\S/.test(ins[lo] || '') && cut.lastIndexOf(' ') > 0) cut = cut.slice(0, cut.lastIndexOf(' '));
+      limitHit = true;
+      if (!cut.trim()) { updateHeadline(); return; }
+      ins = cut;
+    }
+  }
   const now = performance.now();
   if (!(kind === 'type' && hist.kind === 'type' && now - hist.at < 1200)) { hist.undo.push(snap()); if (hist.undo.length > 200) hist.undo.shift(); }
   hist.redo.length = 0; hist.kind = kind; hist.at = now;
-  ins = (ins || '').replace(/\s+/g, ' ');
   const n = norm(S.text.slice(0, a) + ins + S.text.slice(b), [a + ins.length]);
   apply(n.text, n.pos[0], n.pos[0]);
 }
@@ -984,9 +1233,19 @@ function fileName(img){
   if (!n) return 'the pasted image';
   return n.length > 40 ? n.slice(0, 26) + '…' + n.slice(-12) : n;
 }
+/* the layout to offer when an image is the wrong shape: the square one for a square image; for a wide image,
+   a wide layout the headline also fits, or else any wide one */
+function shapeAlt(L, shape){
+  const alt = shape === 'square' ? F.layouts.find(l => l.image.suits === 'square')
+    : (F.layouts.filter(l => l.image.suits === 'wide').find(l => ['ok', 'widow'].includes(breakHeadline(S.text, l).status)) || F.layouts.find(l => l.image.suits === 'wide'));
+  return alt && alt.id !== L.id ? alt : null;
+}
 function imageNote(){   /* one line under the canvas, only when there's something to know */
   const el = $('#imgnote'), L = layout(); el.hidden = true; el.textContent = '';
-  if (!S.image) return;
+  if (!S.image) {   /* (with no headline yet either, the headline hint already says both) */
+    if (F && S.res && S.text !== SAMPLE_TEXT && S.res.status !== 'empty') { const sp = document.createElement('span'); sp.textContent = 'Add an image to export.'; el.className = 'status hint'; el.appendChild(sp); el.hidden = false; }
+    return;
+  }
   const sp = document.createElement('span');
   const add = (txt, alt) => { if (sp.childNodes.length) sp.append(' '); sp.append(txt);
     if (alt) { const b = document.createElement('button'); b.className = 'link'; b.textContent = `Switch to ${alt.name}`; b.onclick = () => chooseLayout(alt.id); sp.append(' ', b); } };
@@ -999,6 +1258,7 @@ function imageNote(){   /* one line under the canvas, only when there's somethin
   if (busy || check) {
     const st = busy && busy.code.step;
     sp.append(!busy ? 'Checking whether the image is code.' : typeof st === 'number' ? `Reading the code in ${name(busy)}: ${st}%` : 'Getting the text reader ready. The first time takes a few seconds.');
+    if (busy) { const cb = document.createElement('button'); cb.className = 'link'; cb.textContent = 'Cancel'; cb.onclick = cancelCode; sp.append(' ', cb); }
     el.className = 'status info'; el.innerHTML = ICON.image; el.appendChild(sp); el.hidden = false; return;
   }
   if (errImg) {
@@ -1008,7 +1268,7 @@ function imageNote(){   /* one line under the canvas, only when there's somethin
   }
   const shape = (tooSquare(L, S.image) && 'square') || (tooWide(L, S.image) && 'wide');
   if (shape) {
-    const what = useCode(S.image) ? 'This code is' : 'This image is', other = shape === 'square' ? sq : (F.layouts.filter(l => l.image.suits === 'wide').find(l => ['ok', 'widow'].includes(breakHeadline(S.text, l).status)) || F.layouts.find(l => l.image.suits === 'wide'));
+    const what = useCode(S.image) ? 'This code is' : 'This image is', other = shapeAlt(L, shape);
     const r = L.image.minRatio, times = r === 2 ? 'twice' : `${r} times`;
     add(shape === 'square' ? `${what} too square for ${L.name}, which needs ${useCode(S.image) ? 'code' : 'images'} at least ${times} as wide as ${useCode(S.image) ? 'it is' : 'they are'} tall. Use ${other.name}, or a wider ${useCode(S.image) ? 'screenshot' : 'image'}.`
       : useCode(S.image) ? `${what} too wide for ${L.name}, so it can't be exported. Use ${other.name}.` : `${what} too wide for ${L.name}, so it's cut off and can't be exported. Use ${other.name} or a different image.`, other);
@@ -1118,7 +1378,7 @@ function convertImage(img){
 const darkFor = (L, img) => !!(img && img.kind && (L.image.darkMode || []).includes(img.kind === 'invert' ? 'light' : 'dark'));
 const darkActive = img => !!(img && img.dark && darkFor(layout(), img));
 function ensureConv(){ for (const img of [S.image, S.image2]) if (darkActive(img) && !img.conv) img.conv = convertImage(img); }
-function updateImageUI(){ ensureConv(); imageNote(); if (F) updateActions(); }
+function updateImageUI(){ ensureConv(); if (F) updateHeadline(); else imageNote(); }
 function prepImage(img){
   img.info = analyzeImage(img.src, img.w, img.h);
   img.kind = darkKind(img.info);
@@ -1199,6 +1459,15 @@ const codePalette = () => CR.palette({ s: S.code.suggestion, r: S.code.removal, 
 const codeOpts = fit => Object.assign({ P: codePalette(), font: V.code.font, lineNums: true, dim: false }, fit);
 
 function stopCode(img){ if (img && img.code && img.code.ctl) img.code.ctl.abort(); }
+/* Cancel while reading: stop the reader and go back to the screenshot (Redraw as code is offered again) */
+function cancelCode(){
+  const busy = [S.image, S.image2].filter(i => i && i.code && i.code.state === 'reading');
+  if (!busy.length) return;
+  for (const i of busy) { stopCode(i); i.code = null; }
+  hideTip(); codeUI(); render(true);
+  const back = $('#tocode').hidden ? $('#tocode2') : $('#tocode');
+  requestAnimationFrame(() => { if (!back.hidden) back.focus({ preventScroll: true }); });
+}
 async function startCode(img){
   if (!OCR || !img || !img.src) return;
   const ctl = new AbortController(), live = () => (img === S.image || img === S.image2) && img.code && img.code.ctl === ctl;
@@ -1208,7 +1477,7 @@ async function startCode(img){
       if (!live() || !m) return;
       const step = m.status === 'recognizing text' ? Math.round((m.progress || 0) * 100) : 'load';
       if (step !== img.code.step) { img.code.step = step; imageNote(); }
-    });
+    }, ctl.signal);
     if (!live()) return;
     if (!doc.rows.some(r => r.segs.length)) throw { code: 'empty' };
     /* crossed-out text in the screenshot: cross it out in the redraw too */
@@ -1292,8 +1561,8 @@ function codeUI(){
   const reading = st.includes('reading'), ready = st.includes('ready'), retry = st.includes('error'), show = reading || ready || retry;
   const can = img => !!(OCR && img && img.src && !img.code);   /* Redraw as code, until it has been read */
   $('#tocode').hidden = !can(S.image); $('#tocode2').hidden = !can(S.image2);
-  $('#codebar').hidden = !show; $('.work').classList.toggle('has-codebar', show);
-  $('#codestate').hidden = !reading; $('#codeview').hidden = !ready || reading; $('#coderetry').hidden = !retry || reading;
+  $('#codebar').hidden = !show; appEl.classList.toggle('has-code', show);
+  $('#codestate').hidden = !reading; $('#codecancel').hidden = !reading; $('#codeview').hidden = !ready || reading; $('#coderetry').hidden = !retry || reading;
   for (const b of $('#codeview').children) b.setAttribute('aria-checked', String(b.dataset.v === S.codeView));
   /* only the colors and styles something in the code uses: removed code, added code, a suggestion box */
   const kinds = new Set(); let boxes = false;
@@ -1305,8 +1574,22 @@ function codeUI(){
   for (const id of ['#sugg', '#remv']) { const g = $(id).closest('.tb-group'); g.hidden = !ready || !uses[id]; g.classList.toggle('off', !ready || S.codeView !== 'code'); }
   for (const id of ['#fs-r', '#lh-r']) { const g = $(id).closest('.tb-group'); g.hidden = !ready; g.classList.toggle('off', !ready || S.codeView !== 'code'); }
   codeSizeUI(); rowStarts($('#codebar'));
+  for (const sec of document.querySelectorAll('.pane-sec')) sec.hidden = [...sec.querySelectorAll('.tb-group')].every(g => g.hidden);
   if (V) { markSwatch($('#sugg'), S.code.suggestion); markSwatch($('#remv'), S.code.removal); }
   if (F) { imageNote(); updateActions(); }
+}
+/* a toolbar is one Tab stop; the arrow keys (and Home, End) move along it */
+function roving(bar){
+  const items = () => [...bar.querySelectorAll('button, a[href]')].filter(b => !b.hidden && !b.disabled);
+  const set = el => items().forEach(b => { b.tabIndex = b === el ? 0 : -1; });
+  set(items()[0]);
+  bar.addEventListener('focusin', e => { if (items().includes(e.target)) set(e.target); });
+  bar.addEventListener('keydown', e => {
+    const its = items(), i = its.indexOf(document.activeElement), n = its.length;
+    if (i < 0) return;
+    const j = { ArrowRight: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
+    if (j !== undefined) { e.preventDefault(); its[j].focus(); }
+  });
 }
 /* when a toolbar wraps, the group that starts a new row gets no divider before it */
 function rowStarts(bar){
@@ -1367,6 +1650,7 @@ function buildCodeBar(){
   slide($('#lh-r'), 'lh', v => Math.round(v * 10) / 10);
   for (const b of $('#codeview').children) b.onclick = () => { S.codeView = b.dataset.v; codeUI(); render(true); };
   $('#codeview').onkeydown = e => { if (['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); S.codeView = S.codeView === 'code' ? 'shot' : 'code'; codeUI(); render(true); $(`#codeview [data-v="${S.codeView}"]`).focus(); } };
+  $('#codecancel').onclick = cancelCode;
   $('#coderetry').onclick = () => { hideTip(); [S.image, S.image2].forEach(i => { if (i && i.code && i.code.state === 'error') startCode(i); }); };
   $('#tocode').onclick = () => { hideTip(); startCode(S.image); $('#replace').focus({ preventScroll: true }); };
   $('#tocode2').onclick = () => { hideTip(); startCode(S.image2); $('#replace2').focus({ preventScroll: true }); };
@@ -1474,8 +1758,8 @@ function renderCodeEditors(lay, caret){
     let el = boxTools.get(key);
     if (!el) {
       el = document.createElement('div'); el.className = 'box-tools'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Suggestion');
-      el.innerHTML = '<button type="button" class="ib grip" data-tip="Drag up or down to move the suggestion" aria-label="Move the suggestion to another line with the up and down arrow keys"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="6" cy="4" r="1.1"/><circle cx="10" cy="4" r="1.1"/><circle cx="6" cy="8" r="1.1"/><circle cx="10" cy="8" r="1.1"/><circle cx="6" cy="12" r="1.1"/><circle cx="10" cy="12" r="1.1"/></svg></button>'
-        + '<button type="button" class="ib del" data-tip="Delete the suggestion" aria-label="Delete the suggestion"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4"/></svg></button>';
+      el.innerHTML = '<button type="button" class="ib grip" data-tip="Drag up or down to move the suggestion" aria-label="Move the suggestion to another line with the up and down arrow keys">' + fi('grip') + '</button>'
+        + '<button type="button" class="ib del" data-tip="Delete the suggestion" aria-label="Delete the suggestion">' + fi('delete') + '</button>';
       codeLayer.appendChild(el); boxTools.set(key, el);
       const grip = el.querySelector('.grip'); wireMark(grip);
       el.querySelector('.del').onclick = () => { const sp = grip.spec; hideTip(); codeUndoPush(sp.img, 'other'); delete sp.img.code.doc.rows[sp.r].box; afterCodeEdit(); };
@@ -1647,10 +1931,112 @@ function filename(){
 function updateActions(){
   const L = layout(), wide = tooWide(L, S.image), square = tooSquare(L, S.image), reading = codeBusy(), long = codeTooLong(L);
   /* (the sample headline is there to be replaced, so it can't be exported) */
-  const sample = S.text === SAMPLE_TEXT, blocked = wide || square || reading || long || sample || ['empty', 'too-long', 'too-short'].includes(S.res.status);
-  $('#download').disabled = blocked; $('#copy').disabled = blocked;
-  $('#download').dataset.tip = reading ? 'Wait for the code to be read' : long ? `Some lines are too long for ${L.name}` : sample ? 'Write your own headline to export' : wide ? `This image is too wide for ${L.name}` : square ? `This image is too square for ${L.name}` : blocked ? 'Fix the headline to export' : filename();
+  const sample = S.text === SAMPLE_TEXT || !tidy(S.text), noImage = !S.image, overLimit = tidy(S.text).length > L.charLimit, blocked = wide || square || reading || long || sample || noImage || overLimit || ['empty', 'too-long', 'too-short'].includes(S.res.status);
+  $('#download').disabled = blocked; $('#copy').disabled = blocked; $('#share').disabled = blocked;
+  $('#reset').disabled = !S.image && !S.image2 && S.text === SAMPLE_TEXT;   /* (nothing to reset yet) */
+  $('#download').dataset.tip = reading ? 'Wait for the code to be read' : long ? `Some lines are too long for ${L.name}` : sample ? `Add a headline${noImage ? ' and an image' : ''} to export` : overLimit ? `Shorten the headline to ${L.charLimit} characters` : noImage ? 'Add an image to export' : wide ? `This image is too wide for ${L.name}` : square ? `This image is too square for ${L.name}` : blocked ? 'Fix the headline to export' : `Download PNG: ${filename()}`;
 }
+/* ---------- Ask Copilot: GitHub Copilot Chat, opened with a prompt already written (github.com/copilot?prompt=) ---------- */
+function copilotPrompt(){
+  const L = layout(), draft = S.text === SAMPLE_TEXT ? '' : tidy(S.text);
+  return [
+    'Suggest 5 headlines for a blog post thumbnail on the VS Code blog.',
+    `Each headline must be ${L.charLimit} characters or fewer, including spaces.`,
+    'Keep product names exactly as written, such as VS Code, GitHub Copilot and MCP. Fix any spelling or grammar.',
+    draft ? `Here is my draft, so keep its meaning: "${draft}"` : "I haven't written a draft yet, so first ask me what the post is about.",
+    'List each headline on its own line, followed by its character count.'
+  ].join('\n');
+}
+const askLink = $('#askcopilot'), askHref = () => { askLink.href = 'https://github.com/copilot?prompt=' + encodeURIComponent(copilotPrompt()); };
+['pointerenter', 'focus', 'pointerdown', 'click'].forEach(ev => askLink.addEventListener(ev, askHref));
+
+/* ---------- reset: back to the start (no image, the sample headline), after a confirmation ---------- */
+function resetAsset(){
+  for (const k of ['image', 'image2']) if (S[k]) { if (S[k].url) URL.revokeObjectURL(S[k].url); stopCode(S[k]); }
+  S.image = S.image2 = null; S.codeView = 'code';
+  S.text = SAMPLE_TEXT; hist.undo.length = hist.redo.length = 0;
+  updateHeadline(); codeUI(); updateImageUI(); render(true); save();
+}
+/* a dialog (WinUI ContentDialog): resolves to the button pressed, 'primary', 'secondary' or 'close' (Esc). Tab stays inside it,
+   Enter presses the focused button, and focus goes back where it was when it closes. */
+function openDialog(id){
+  const box = $('#' + id), btns = [...box.querySelectorAll('.dlg-cmds button')], back = document.activeElement;
+  return new Promise(res => {
+    const done = ok => {
+      box.removeEventListener('keydown', key); btns.forEach(b => { b.onclick = null; });
+      box.classList.add('closing'); box.classList.remove('on'); appEl.inert = false;
+      setTimeout(() => { box.hidden = true; box.classList.remove('closing'); }, reduced ? 0 : 167);
+      if (back && back.isConnected && !back.disabled) back.focus({ preventScroll: true });
+      res(ok);
+    };
+    const btnsLive = () => btns.filter(b => !b.hidden && !b.disabled);
+    const key = e => {
+      if (e.key === 'Escape') { e.preventDefault(); done('close'); }
+      else if (e.key === 'Tab') { const tab = [...box.querySelectorAll('button')].filter(b => !b.hidden && !b.disabled && b.tabIndex !== -1), i = tab.indexOf(document.activeElement), j = (i + (e.shiftKey ? -1 : 1) + tab.length) % tab.length; e.preventDefault(); tab[j].focus(); }
+    };
+    btns.forEach(b => { b.onclick = () => done(b.dataset.r); });
+    box.addEventListener('keydown', key);
+    hideTip(); appEl.inert = true; box.hidden = false; void box.offsetWidth; box.classList.add('on');
+    (btnsLive()[0] || btns[btns.length - 1]).focus({ preventScroll: true });   /* the action is the default button: accent, and focused */
+  });
+}
+$('#reset').addEventListener('click', async () => {
+  if ((await openDialog('dlg-reset')) !== 'primary') return;
+  resetAsset();   /* (no message: the empty canvas shows it) */
+  requestAnimationFrame(() => $('#slot').focus({ preventScroll: true }));
+});
+/* ---------- Share: the Windows share sheet (the Web Share API), with the PNG. Only where the browser can
+   share files; elsewhere the button stays hidden and Copy and Download do the job ---------- */
+const canShareFiles = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'])], 'x.png', { type: 'image/png' })] })); } catch (e) { return false; } })();
+$('#share').hidden = $('#pvshare').hidden = !canShareFiles;
+async function shareImage(){
+  let blob; try { blob = await canvasBlob(); } catch (e) { toast('The image could not be created.'); return; }
+  try { await navigator.share({ files: [new File([blob], filename(), { type: 'image/png' })], title: tidy(S.text) }); }
+  catch (e) { if (e && e.name !== 'AbortError') toast("This image couldn't be shared. Use Copy or Download instead."); }
+}
+$('#share').addEventListener('click', () => { hideTip(); shareImage(); });
+
+/* ---------- Preview: the image in a link post, light or dark feed, before posting ---------- */
+/* the image as exported, except that what isn't there yet shows as a placeholder: two headline lines,
+   and the empty image container */
+function previewCanvas(){
+  const c = document.createElement('canvas'); c.width = out.width; c.height = out.height;
+  const x = c.getContext('2d'), L = layout(), noText = S.text === SAMPLE_TEXT || !tidy(S.text), keep = S.res;
+  if (noText) S.res = Object.assign({}, S.res, { lines: [] });
+  try { draw(x); } finally { S.res = keep; }
+  if (noText) {
+    const top = headlineTop(L, 2), max = headlineMax(L);
+    x.fillStyle = V.headline.color; x.globalAlpha = 0.35;
+    [0.82, 0.56].forEach((w, i) => { x.beginPath(); x.roundRect(L.headline.x, top + i * F.headline.lineHeight, max * w, capH, capH / 5); x.fill(); });
+    x.globalAlpha = 1;
+  }
+  if (!S.image) {
+    const A = L.image.area, r = F.imageContainer.radius;
+    x.fillStyle = V.imageContainer.color; x.beginPath(); x.roundRect(A.x, A.y, A.width, L.image.bleedBottom ? A.height + r * 2 : A.height, r); x.fill();
+  }
+  return c;
+}
+let pvTheme = store.get('ui:pvtheme') || (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+function pvThemeUI(){ $('#pvpost').classList.toggle('dark', pvTheme === 'dark'); for (const b of $('#pvtheme').children) { const on = b.dataset.v === pvTheme; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; } }
+for (const b of $('#pvtheme').children) b.onclick = () => { pvTheme = b.dataset.v; store.set('ui:pvtheme', pvTheme); pvThemeUI(); };
+$('#pvtheme').addEventListener('keydown', e => { if (['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); pvTheme = pvTheme === 'light' ? 'dark' : 'light'; store.set('ui:pvtheme', pvTheme); pvThemeUI(); $(`#pvtheme [data-v="${pvTheme}"]`).focus(); } });
+$('#preview').addEventListener('click', async () => {
+  hideTip(); $('#pvimg').src = previewCanvas().toDataURL('image/png');
+  const P = V.preview || {}, head = tidy(S.text), real = head && S.text !== SAMPLE_TEXT, logo = $('#pvlogo');
+  $('#pvname').textContent = P.name || V.brand; $('#pvdomain').textContent = P.domain || '';
+  const fl = Number(P.followers) || 0; $('#pvfollowers').textContent = fl ? `${fl.toLocaleString('en-US')} followers` : ''; $('#pvfollowers').hidden = !fl;
+  if (P.logo && logo.getAttribute('src') !== P.logo) { $('#pvlogobox').classList.remove('none'); logo.onerror = () => $('#pvlogobox').classList.add('none'); logo.src = P.logo; }
+  else if (!P.logo) $('#pvlogobox').classList.add('none');
+  $('#pvtitle').textContent = real ? head : ''; $('#pvtitle').classList.toggle('ph', !real);
+  const off = $('#download').disabled;
+  $('#pvnote').textContent = off ? `${$('#download').dataset.tip}.` : ''; $('#pvnote').hidden = !off;
+  $('#dlg-preview [data-r=primary]').disabled = $('#pvshare').disabled = off;
+  pvThemeUI();
+  const r = await openDialog('dlg-preview');
+  if (r === 'primary') $('#download').click();
+  else if (r === 'secondary') shareImage();
+});
+
 function canvasBlob(){ draw(octx); return new Promise((res, rej) => out.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png')); }
 function fallbackSave(blob, name){
   const a = document.createElement('a'), url = URL.createObjectURL(blob);
@@ -1683,20 +2069,17 @@ function save(){ store.set('state:' + F.id, { layout: S.layout, bg: S.bg, tex: S
 function chooseLayout(id){ S.layout = id; setValue(dds.layout, id); updateHeadline(); ensureConv(); updateImageUI(); render(true); save(); }
 function chooseBg(id){
   if (id === S.bg) return;
-  S.bg = id; save(); fillLayouts(); markSwatch($('#colors'), id); textureRing();
-  for (const b of $('#textures').children) paintTexture(b, V.textures.find(t => t.id === b.dataset.id));
+  S.bg = id; save(); fillLayouts(); setValue(dds.color, id); fillTextures(); texMain();
   render(true);
   if (!bgImgs.has(id)) loadBg(id, true).then(() => { $('#load').hidden = true; if (S.bg === id) render(true); }).catch(() => { $('#load').hidden = true; toast('That background did not load.'); });
 }
-/* picking a texture; picking the one already chosen gives it a new arrangement */
+/* picking a texture; Shuffle (or picking the same one) gives it a new arrangement */
 function chooseTex(id){
   if (id === S.tex) { S.seed = Math.floor(Math.random() * 1e5); repaintTextures(); }
   else S.tex = id;
-  markSwatch($('#textures'), id); texTips(); save(); render(true);
+  setValue(dds.texture, id); texMain(); save(); render(true);
 }
-function repaintTextures(){ for (const b of $('#textures').children) paintTexture(b, V.textures.find(t => t.id === b.dataset.id)); }
-/* the chosen texture's hover name says that clicking it again shuffles it */
-function texTips(){ for (const b of $('#textures').children) { const t = V.textures.find(x => x.id === b.dataset.id); b.dataset.tip = b.dataset.id === S.tex ? `${t.name}: click again for a new arrangement` : t.name; } }
+function repaintTextures(){ fillTextures(); texMain(); }
 
 async function loadFormat(id){
   F = await getJSON(`system/formats/${id}.json`);
@@ -1704,10 +2087,14 @@ async function loadFormat(id){
   store.set('format', id);
   out.width = ghost.width = F.canvas.width; out.height = ghost.height = F.canvas.height;
   document.documentElement.style.setProperty('--ar', F.canvas.width / F.canvas.height);
+  $('#dims').textContent = `${F.canvas.width} × ${F.canvas.height} px`;
+  const fmt = V.formats.find(f => (f.id || f) === id); $('#assetbar').setAttribute('aria-label', (fmt && fmt.name) || 'Asset');
   const saved = store.get('state:' + id) || {};
   S.layout = F.layouts.some(l => l.id === saved.layout) ? saved.layout : F.layouts[0].id;
   S.bg = V.backgrounds.some(b => b.id === saved.bg) ? saved.bg : V.backgrounds[0].id;
-  S.tex = V.textures.some(t => t.id === saved.tex) ? saved.tex : V.textures[0].id;
+  /* the first texture in values.json is the default; when that changes, everyone starts on the new one once */
+  const newDefault = store.get('texDefault') !== V.textures[0].id; store.set('texDefault', V.textures[0].id);
+  S.tex = !newDefault && V.textures.some(t => t.id === saved.tex) ? saved.tex : V.textures[0].id;
   if (Number.isFinite(saved.seed)) S.seed = saved.seed;
   S.text = typeof saved.text === 'string' && !OLD_SAMPLES.includes(saved.text) ? saved.text : SAMPLE_TEXT;
   hist.undo.length = hist.redo.length = 0;
@@ -1720,7 +2107,16 @@ async function loadFormat(id){
 async function boot(){
   try { V = await getJSON('system/values.json'); }
   catch (e) { setStatus('bad', 'The system files did not load. Reload the page.'); return; }
-  makeDD('layout').onPick = chooseLayout;
+  makeDD('layout').onPick = chooseLayout; dds.layout.textOnly = true;   /* (the layout's name on the button; thumbnails only in its list) */
+  const dc = makeDD('color'); dc.onPick = chooseBg; dc.minW = 180;
+  const dt = makeDD('texture'); dt.onPick = chooseTex; dt.minW = 180; dt.icon = 'texture';
+  /* settings: the theme, as Light, Dark or the system's */
+  const th = makeDD('theme'); th.minW = 200; th.noChev = true; th.face = trig => trig.insertAdjacentHTML('afterbegin', `<i class="fi">${fi('settings')}</i>`);
+  th.menu.dataset.head = 'Theme'; th.menu.classList.add('radio');
+  th.onPick = id => { store.set('ui:theme', id); applyTheme(); };
+  fillDD(th, [{ id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }, { id: 'system', name: 'Use system setting' }], store.get('ui:theme') || 'dark');
+  $('#texshuffle').addEventListener('click', () => chooseTex(S.tex));
+  roving($('#assetbar'));
   /* the assets this tool makes; ones still being designed show as coming soon */
   const formats = V.formats.map(f => typeof f === 'string' ? { id: f, name: f } : f), ready = formats.filter(f => !f.soon);
   const fid = ready.some(f => f.id === store.get('format')) ? store.get('format') : ready[0].id;

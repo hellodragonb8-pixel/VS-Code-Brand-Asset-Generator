@@ -11,9 +11,16 @@ This project includes or loads the following third-party components. Each is use
 - **Copyright:** Microsoft Corporation
 - **License:** Creative Commons Attribution 4.0 International (CC BY 4.0), <https://creativecommons.org/licenses/by/4.0/>
 
-### Inter Display
+### Fluent UI System Icons
 
-- **Files:** `assets/fonts/InterDisplay-SemiBold.woff`, `assets/fonts/InterDisplay-Bold.woff` (fallback headline and wordmark font)
+- **File:** `system/icons.js` (the interface icons, copied from the SVG files)
+- **Source:** <https://github.com/microsoft/fluentui-system-icons>
+- **Copyright:** 2020 Microsoft Corporation
+- **License:** MIT. The full text is in [`licenses/MIT-fluentui-system-icons.txt`](licenses/MIT-fluentui-system-icons.txt).
+
+### Inter
+
+- **Files:** `assets/fonts/Inter-SemiBold.woff` (the headline font) and `assets/fonts/InterDisplay-Bold.woff` (the wordmark's fallback), both trimmed to Latin characters
 - **Source:** <https://github.com/rsms/inter>
 - **Copyright:** 2016 The Inter Project Authors
 - **License:** SIL Open Font License 1.1. The full text is in [`licenses/OFL-1.1.txt`](licenses/OFL-1.1.txt).

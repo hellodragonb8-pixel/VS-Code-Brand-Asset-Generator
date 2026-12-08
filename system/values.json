@@ -1,20 +1,19 @@
 {
   "brand": "VS Code",
+  "preview": {
+    "name": "Visual Studio Code",
+    "followers": 697530,
+    "logo": "assets/brand/vscode-logo.svg",
+    "domain": "code.visualstudio.com",
+    "note": "The account a link post comes from, in the Preview dialog. Update followers now and then from the Visual Studio Code LinkedIn page; leave it out to hide the line. The logo is the official VS Code mark from code.visualstudio.com/brand. If the file is missing, the preview shows a plain square in its place."
+  },
   "note": "Brand values shared by every format. Change a value here and every template updates. Sizes and positions live in each format file, because they depend on the canvas size.",
   "fonts": {
     "headline": {
-      "name": "SF Pro Display Semibold",
+      "name": "Inter SemiBold",
       "weight": 600,
-      "local": [
-        "SF Pro Display Semibold",
-        "SFProDisplay-Semibold"
-      ],
-      "useAppleSystemFont": true,
-      "fallback": {
-        "name": "Inter Display SemiBold",
-        "file": "assets/fonts/InterDisplay-SemiBold.woff",
-        "sizeAdjust": 0.971
-      }
+      "file": "assets/fonts/Inter-SemiBold.woff",
+      "note": "Inter 4.0 SemiBold (the text cut, not Inter Display), bundled so every computer draws the same letters. Its letters are taller than SF Pro's at the same size, so formats/blog.json gives the headline a little more line height."
     },
     "wordmark": {
       "name": "SF Pro Display Bold",
@@ -49,7 +48,7 @@
   "backgrounds": [
     {
       "id": "blue-1",
-      "name": "Blue 1",
+      "name": "Tide",
       "image": "assets/backgrounds/blue-1.webp",
       "swatchColor": "#3A93E0",
       "swatch": [
@@ -61,7 +60,7 @@
     },
     {
       "id": "blue-2",
-      "name": "Blue 2",
+      "name": "Deep Sea",
       "image": "assets/backgrounds/blue-2.webp",
       "swatchColor": "#0A5FAA",
       "swatch": [
@@ -73,7 +72,7 @@
     },
     {
       "id": "green",
-      "name": "Green",
+      "name": "Lagoon",
       "image": "assets/backgrounds/green.webp",
       "swatchColor": "#04757B",
       "swatch": [
@@ -86,19 +85,9 @@
   ],
   "textures": [
     {
-      "id": "dots",
-      "name": "Dots",
-      "note": "From the Random Dot Grid sketch: same-size square dots on a regular grid, with a share of them left out at random. Sizes are at 1920 px wide; the dots are drawn at 70% opacity with the Soft Light blend mode (as in Figma). Clicking the selected swatch again gives a new arrangement.",
-      "spacing": 16,
-      "size": 4,
-      "skip": 0.25,
-      "opacity": 0.7,
-      "blend": "soft-light"
-    },
-    {
       "id": "light-grid",
-      "name": "Light grid",
-      "note": "From the QUANTUM sketch (a breathing square grid), drawn as one still frame. Spacing and square sizes are the sketch's own pixel sizes at 1920 px wide (scale 1); raise scale to make the whole grid bigger, keeping its proportions. White squares on a transparent background at 70% opacity with Soft Light. Clicking the selected swatch again gives a new arrangement.",
+      "name": "Pixels",
+      "note": "From the QUANTUM sketch (a breathing square grid), drawn as one still frame. Spacing and square sizes are the sketch's own pixel sizes at 1920 px wide (scale 1); raise scale to make the whole grid bigger, keeping its proportions. White squares on a transparent background at 70% opacity with Soft Light. Shuffle gives a new arrangement.",
       "scale": 1,
       "spacing": 21,
       "minSize": 4,
@@ -120,9 +109,19 @@
       "swatchScale": 0.9
     },
     {
+      "id": "dots",
+      "name": "Binary",
+      "note": "From the Random Dot Grid sketch: same-size square dots on a regular grid, with a share of them left out at random, like ones and zeros. Sizes are at 1920 px wide; the dots are drawn at 70% opacity with the Soft Light blend mode (as in Figma). Shuffle gives a new arrangement.",
+      "spacing": 16,
+      "size": 4,
+      "skip": 0.25,
+      "opacity": 0.7,
+      "blend": "soft-light"
+    },
+    {
       "id": "wave",
-      "name": "Wave",
-      "note": "From the horizontal-streak noise grid sketch (1920 x 1080), drawn as one still frame (frame 1). The grid is a little tighter than the sketch's (18 px cells, not 22). Each grid cell gets a square sized by noise stretched sideways, which makes the long horizontal streaks. The sketch's squares are 1-4 px; here they are 3-6 px (one step each, every square bigger), because tiny squares vanish once the thumbnail is shown smaller than 1920 wide (in the tool and on the blog), and every cell should show a square. White squares on a transparent background at 70% opacity with Soft Light. scale enlarges the whole grid in proportion. Clicking the selected swatch again gives a new variation.",
+      "name": "Quantum",
+      "note": "From the horizontal-streak noise grid sketch (1920 x 1080), drawn as one still frame (frame 1). The grid is a little tighter than the sketch's (18 px cells, not 22). Each grid cell gets a square sized by noise stretched sideways, which makes the long horizontal streaks. The sketch's squares are 1-4 px; here they are 3-6 px (one step each, every square bigger), because tiny squares vanish once the thumbnail is shown smaller than 1920 wide (in the tool and on the blog), and every cell should show a square. White squares on a transparent background at 70% opacity with Soft Light. scale enlarges the whole grid in proportion. Shuffle gives a new variation.",
       "scale": 1,
       "cell": 18,
       "xScale": 0.035,
@@ -147,7 +146,7 @@
     {
       "id": "codicon",
       "name": "Codicons",
-      "note": "From the Light grid web sketch in its Codicons style: a grid of small dots that turn into VS Code icons where a light sweeps over them, held still at one moment of the sweep (sweepPosition, like the sketch's Sweep position slider). Settings match the sketch's panel: cell size, spacing, grid visibility (base), brightness steps (levels), evenness, leading edge glow (crest) and leading band (lightEdge). White icons on a transparent background at 70% opacity with Soft Light. Clicking the selected swatch again gives a new arrangement. Icons: VS Code Codicons, github.com/microsoft/vscode-codicons, CC BY 4.0.",
+      "note": "From the Light grid web sketch in its Codicons style: a grid of small dots that turn into VS Code icons where a light sweeps over them, held still at one moment of the sweep (sweepPosition, like the sketch's Sweep position slider). Settings match the sketch's panel: cell size, spacing, grid visibility (base), brightness steps (levels), evenness, leading edge glow (crest) and leading band (lightEdge). White icons on a transparent background at 70% opacity with Soft Light. Shuffle gives a new arrangement. Icons: VS Code Codicons, github.com/microsoft/vscode-codicons, CC BY 4.0.",
       "font": "assets/fonts/codicon.ttf",
       "scale": 1,
       "cell": 9,
