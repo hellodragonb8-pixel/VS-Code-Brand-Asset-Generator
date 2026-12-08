@@ -146,11 +146,11 @@
     {
       "id": "codicon",
       "name": "Codicons",
-      "note": "From the Light grid web sketch in its Codicons style: a grid of small dots that turn into VS Code icons where a light sweeps over them, held still at one moment of the sweep (sweepPosition, like the sketch's Sweep position slider). Settings match the sketch's panel: cell size, spacing, grid visibility (base), brightness steps (levels), evenness, leading edge glow (crest) and leading band (lightEdge). White icons on a transparent background at 70% opacity with Soft Light. Shuffle gives a new arrangement. Icons: VS Code Codicons, github.com/microsoft/vscode-codicons, CC BY 4.0.",
+      "note": "From the Light grid web sketch in its Codicons style: a grid of small dots that turn into VS Code icons where a light sweeps over them, held still at one moment of the sweep (sweepPosition, like the sketch's Sweep position slider). Settings match the sketch's panel: cell size, spacing, grid visibility (base), brightness steps (levels), evenness, leading edge glow (crest) and leading band (lightEdge). White icons on a transparent background at 70% opacity with Soft Light. Behind the VS Code wordmark the icons fade in a soft pill shape, so the wordmark stays easy to read: over the word (and quiet.margin px around it) they keep quiet.opacity of their opacity, easing out over quiet.spread px to quiet.edgeOpacity, then back to full over quiet.feather px. Shuffle gives a new arrangement. Icons: VS Code Codicons, github.com/microsoft/vscode-codicons, CC BY 4.0.",
       "font": "assets/fonts/codicon.ttf",
       "scale": 1,
-      "cell": 9,
-      "gap": 11,
+      "cell": 13,
+      "gap": 14,
       "base": 0.5,
       "levels": 16,
       "evenness": 1,
@@ -164,6 +164,13 @@
       "color": "#FFFFFF",
       "opacity": 0.7,
       "blend": "soft-light",
+      "quiet": {
+        "opacity": 0.35,
+        "edgeOpacity": 0.95,
+        "margin": 12,
+        "spread": 150,
+        "feather": 40
+      },
       "swatchScale": 1.4
     }
   ],
@@ -179,13 +186,7 @@
     },
     {
       "id": "newsletter",
-      "name": "Newsletter",
-      "soon": true
-    },
-    {
-      "id": "linkedin",
-      "name": "LinkedIn post",
-      "soon": true
+      "name": "Newsletter"
     }
   ],
   "imageDarkMode": {
@@ -202,7 +203,7 @@
     "matchFalloff": 0.5
   },
   "code": {
-    "note": "Code screenshots are read on the person's own computer by system/ocr.js and redrawn by system/code.js. Removed code is always crossed out, added code always colored, and suggestion boxes always sit beside their line (the defaults below; the tool doesn't offer other styles). People can pick the accent and removed colors, the text size (up to the largest that fits) and the line height; everything else is set here.",
+    "note": "Code screenshots are read on the person's own computer by system/ocr.js and redrawn by system/code.js. Removed code the reader finds is crossed out; people can cross out, highlight or accent-color any code, or clear it, with the text toolbar under Edit formatting. Added code is always colored and suggestion boxes always sit beside their line. People can pick the accent and removed colors (from Fluent 2's shared colors; the lists come in rows, and the first colors are kept as a hidden backup row), the text size (up to the largest that fits) and the line height; everything else is set here.",
     "font": "JetBrains Mono",
     "fontSize": {
       "single": 21,
@@ -223,40 +224,97 @@
     "panelBorder": null,
     "suggestionColors": [
       {
-        "name": "Teal",
-        "color": "#12A594"
+        "row": "Fluent",
+        "note": "Fluent 2's shared colors, the same family as the accent colors in Windows' color settings. Seafoam, Light teal and Peach are Fluent's base colors. Lavender and Berry are Fluent's tint20, the lighter step Fluent's dark theme uses for colored text, because their base colors are too dark on the code panel. Windows blue is the accent Windows uses in dark mode (the same blue as this tool's buttons).",
+        "colors": [
+          {
+            "name": "Seafoam",
+            "color": "#00CC6A"
+          },
+          {
+            "name": "Light teal",
+            "color": "#00B7C3"
+          },
+          {
+            "name": "Windows blue",
+            "color": "#4CC2FF"
+          },
+          {
+            "name": "Lavender",
+            "color": "#9184EE"
+          },
+          {
+            "name": "Berry",
+            "color": "#D161C4"
+          },
+          {
+            "name": "Peach",
+            "color": "#FF8C00"
+          }
+        ]
       },
       {
-        "name": "Blue",
-        "color": "#2F6FEB"
-      },
-      {
-        "name": "Violet",
-        "color": "#8E4EC6"
-      },
-      {
-        "name": "Orange",
-        "color": "#FF6A2B"
+        "row": "Original",
+        "colors": [
+          {
+            "name": "Teal",
+            "color": "#12A594"
+          },
+          {
+            "name": "Blue",
+            "color": "#2F6FEB"
+          },
+          {
+            "name": "Violet",
+            "color": "#8E4EC6"
+          },
+          {
+            "name": "Orange",
+            "color": "#FF6A2B"
+          }
+        ],
+        "hidden": true,
+        "note": "The first set of colors, kept as a backup and not offered (hidden). Remove \"hidden\" to show them again as a row of their own."
       }
     ],
     "removalColors": [
       {
-        "name": "Gray",
-        "color": "#A0A0A8"
+        "row": "Fluent",
+        "note": "Fluent 2's Platinum (tint30, its cool gray) and Red (tint20, the lighter step its dark theme uses for red text).",
+        "colors": [
+          {
+            "name": "Platinum",
+            "color": "#A0ADB2"
+          },
+          {
+            "name": "Red",
+            "color": "#DC5E62"
+          }
+        ]
       },
       {
-        "name": "Red",
-        "color": "#E5484D"
-      },
-      {
-        "name": "Rust",
-        "color": "#B83E0E"
+        "row": "Original",
+        "colors": [
+          {
+            "name": "Gray",
+            "color": "#A0A0A8"
+          },
+          {
+            "name": "Red",
+            "color": "#E5484D"
+          },
+          {
+            "name": "Rust",
+            "color": "#B83E0E"
+          }
+        ],
+        "hidden": true,
+        "note": "The first set of colors, kept as a backup and not offered (hidden). Remove \"hidden\" to show them again as a row of their own."
       }
     ],
     "defaults": {
-      "suggestion": "#12A594",
-      "removal": "#A0A0A8",
-      "strike": true,
+      "suggestion": "#00CC6A",
+      "removal": "#A0ADB2",
       "addText": true,
       "box": "beside",
       "names": true

@@ -745,7 +745,8 @@ function decorate(L, P, opts) {
     /* each character: the colour behind it (a stronger patch is highlighted text), and its ink */
     o.text.split('').forEach((ch, i) => {
       const k = cell[i] ? tint(cell[i], band) : 'none';
-      if (k === 'del' || k === 'ins') R.kinds[i] = k;
+      if (k === 'del') R.kinds[i] = 'hl';
+      else if (k === 'ins') R.kinds[i] = 'ins';
       if (ch !== ' ') { const ink = inkOf(o, i, cell[i] || band); all.push(ink.contrast); (R.ink = R.ink || [])[i] = ink; }
     });
     /* one plain character inside a highlight belongs to it; a highlight one character long that
@@ -762,7 +763,7 @@ function decorate(L, P, opts) {
       const ym = (k.y0 + k.y1) / 2;
       if (ym < o.yc - half || ym > o.yc + half) continue;
       const idx = o.xs.map((v, i) => i).filter(i => o.xs[i] > k.x0 - cw * 0.2 && o.xs[i] < k.x1 + cw * 0.2);
-      if (idx.length) { for (const i of idx) R.kinds[i] = 'del'; R.struck = true; }
+      if (idx.length) { for (const i of idx) R.kinds[i] = R.kinds[i] === 'hl' || R.kinds[i] === 'delhl' ? 'delhl' : 'del'; R.struck = true; }
     }
   });
   /* ghost text: faded gray letters that run to the end of a line. A whole line of it counts when
@@ -901,12 +902,13 @@ function segsOf(o, R) {
   /* spaces at either end of a highlight belong to the code around it */
   const out = [];
   for (const g of segs) {
-    if ((g.k === 'del' || g.k === 'ins') && g.t.trim()) {
+    const styled = ['del', 'hl', 'delhl', 'ins'].includes(g.k);
+    if (styled && g.t.trim()) {
       const lead = g.t.match(/^ */)[0], trail = g.t.match(/ *$/)[0];
       if (lead) out.push({ t: lead, k: 'code' });
       out.push({ t: g.t.slice(lead.length, g.t.length - trail.length), k: g.k });
       if (trail) out.push({ t: trail, k: 'code' });
-    } else if ((g.k === 'del' || g.k === 'ins') && !g.t.trim()) out.push({ t: g.t, k: 'code' });
+    } else if (styled) out.push({ t: g.t, k: 'code' });
     else out.push(g);
   }
   const merged = [];

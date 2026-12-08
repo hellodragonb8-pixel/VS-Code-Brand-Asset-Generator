@@ -112,6 +112,18 @@ button:focus-visible{box-shadow:0 0 0 1px var(--focus-inner)}
 .cmd{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 8px;border:0;border-radius:4px;background:transparent;color:var(--fg);white-space:nowrap;transition:background .083s}
 .cmd:hover{background:var(--subtle-hover)}
 .cmd:active{background:var(--subtle-press);color:var(--fg-2)}
+/* the Toolbar switch: WinUI's ToggleSwitch (40 x 20 track; the knob grows on hover and stretches when pressed) */
+#tbtoggle{gap:12px}
+.tsw{position:relative;flex:none;width:40px;height:20px;box-sizing:border-box;border:1px solid var(--track);border-radius:10px;background:var(--seg-bg);transition:background .083s,border-color .083s}
+.tsw::after{content:'';position:absolute;top:50%;left:3px;width:12px;height:12px;margin-top:-6px;border-radius:7px;background:var(--fg-2);transition:left .167s var(--ease),width .083s,height .083s,margin .083s}
+#tbtoggle:hover .tsw::after{left:2px;width:14px;height:14px;margin-top:-7px}
+#tbtoggle:active .tsw::after{left:2px;width:17px;height:14px;margin-top:-7px}
+#tbtoggle[aria-checked=true] .tsw{background:var(--accent);border-color:var(--accent)}
+#tbtoggle[aria-checked=true]:hover .tsw{background:var(--accent-hover);border-color:transparent}
+#tbtoggle[aria-checked=true] .tsw::after{left:23px;background:var(--on-accent)}
+#tbtoggle[aria-checked=true]:hover .tsw::after{left:22px}
+#tbtoggle[aria-checked=true]:active .tsw::after{left:19px}
+#tbtoggle:active{color:var(--fg)}
 
 /* buttons: standard, and accent for the one action */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:32px;padding:0 11px;border:1px solid;border-color:var(--stroke-top) var(--stroke) var(--stroke-bottom);border-radius:4px;background:var(--ctl);color:var(--fg);white-space:nowrap;transition:background .083s}
@@ -205,7 +217,23 @@ button:focus-visible{box-shadow:0 0 0 1px var(--focus-inner)}
 .pane .tb-group{display:flex;flex-direction:column;align-items:stretch;gap:6px}
 .pane .tb-group.tb-code{flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}
 .pane .tb-label{color:var(--fg)}
-.pane .swatches{flex-wrap:wrap;gap:8px;margin:0 -6px}
+/* the Newsletter's own buttons (play or pause, Download GIF) */
+#app:not([data-kind=cover]) .cover-only{display:none !important}
+/* a cover (the Newsletter): fixed text on a drawn background, so no layouts, textures, images or headline editing */
+#app[data-kind=cover] .thumb-only,#app[data-kind=cover] #slot,#app[data-kind=cover] .imgzone,#app[data-kind=cover] #cutoff,
+#app[data-kind=cover] #hllayer,#app[data-kind=cover] #codelayer,#app[data-kind=cover] #codebar,#app[data-kind=cover] #count,#app[data-kind=cover] #imgnote{display:none !important}
+.mark-tools{display:flex;align-items:center;gap:4px;margin:0 -6px}
+/* Highlight and Accent color show the color they apply in their icon, as Word and Teams do: Fluent's accent part, tinted */
+.fi-stack{display:grid}
+.fi-stack>.fi{grid-area:1/1}
+.fi-stack>.bar{color:var(--bar)}
+.tb-ib:disabled .bar{opacity:.4}
+/* toggle buttons (Strikethrough, Highlight): when on, a selected fill and the icon in the accent color, as in Fluent's toolbar toggles */
+.tb-ib[aria-pressed=true]{background:var(--ctl-hover);color:var(--accent)}
+.tb-ib[aria-pressed=true]:hover{background:var(--ctl)}
+.tb-ib[aria-pressed=true]:active{background:var(--ctl-press);color:var(--accent-press)}
+.pane .swatches{flex-direction:column;gap:4px;margin:0 -6px}
+.sw-row{display:flex;flex-wrap:wrap;gap:4px}
 .pane .sw{width:36px;height:36px;padding:8px;border-radius:50%}
 .pane .sw>i{border-radius:50%}
 .tb-group.off{opacity:.4;pointer-events:none}
@@ -347,7 +375,9 @@ button:focus-visible{box-shadow:0 0 0 1px var(--focus-inner)}
    message, and the buttons below, equal widths, the action first and Cancel last. It scales in from 105%. */
 .smoke{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:#0000004d;opacity:0;transition:opacity .083s linear}
 .smoke.on{opacity:1}
-.dialog{min-width:320px;max-width:min(448px,100%);background:var(--mica);border:1px solid #66757575;border-radius:8px;overflow:hidden;box-shadow:var(--shadow-dialog);transform:scale(1.05);transition:transform .25s var(--ease)}
+/* a close button in the top right corner, lined up with the title (the preview dialog) */
+.dlg-x{position:absolute;top:17px;right:16px;z-index:1}
+.dialog{position:relative;min-width:320px;max-width:min(448px,100%);background:var(--mica);border:1px solid #66757575;border-radius:8px;overflow:hidden;box-shadow:var(--shadow-dialog);transform:scale(1.05);transition:transform .25s var(--ease)}
 .smoke.on .dialog{transform:none}
 .smoke.closing .dialog{transform:scale(1.05);transition-duration:.167s}
 .dlg-top{padding:24px;background:var(--dlg-top);border-bottom:1px solid var(--card-stroke)}
@@ -411,7 +441,7 @@ body{overflow:auto}
   <header class="titlebar">
     <h1 id="apptitle"><b>VS Code</b> Asset generator</h1>
     <span class="spacer"></span>
-    <button class="cmd" id="tbtoggle" aria-controls="assetbar" aria-expanded="true"><span>Hide toolbar</span></button>
+    <button class="cmd" id="tbtoggle" role="switch" aria-checked="true" aria-controls="assetbar"><span>Toolbar</span><i class="tsw" aria-hidden="true"></i></button>
     <span class="vh" id="lab-format">Asset</span>
     <button class="dd dd-fmt" id="dd-format" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lab-format dd-format-name"></button>
     <span class="vh" id="lab-theme">Settings: theme</span>
@@ -423,22 +453,26 @@ body{overflow:auto}
      <div class="work">
       <div class="asset-bar" id="assetbar" role="toolbar" aria-label="Blog thumbnail">
         <span class="vh" id="lab-layout">Layout</span>
-        <button class="dd tb-dd" id="dd-layout" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lab-layout dd-layout-name"></button>
-        <span class="tb-sep" aria-hidden="true"></span>
+        <button class="dd tb-dd thumb-only" id="dd-layout" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lab-layout dd-layout-name"></button>
+        <span class="tb-sep thumb-only" aria-hidden="true"></span>
         <span class="vh" id="lab-color">Color</span>
         <button class="dd tb-dd" id="dd-color" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lab-color dd-color-name"></button>
         <span class="vh" id="lab-texture">Texture</span>
-        <button class="dd tb-dd" id="dd-texture" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lab-texture dd-texture-name"></button>
+        <button class="dd tb-dd thumb-only" id="dd-texture" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lab-texture dd-texture-name"></button>
         <button class="tb-ib" id="texshuffle" aria-label="New arrangement" data-tip="New arrangement"><i class="fi" data-icon="shuffle"></i></button>
-        <span class="tb-sep" aria-hidden="true"></span>
-        <a class="tb-link" id="askcopilot" href="https://github.com/copilot" target="_blank" rel="noopener" data-tip="Get headline ideas and a spelling check in GitHub Copilot (opens in a new tab)">Ask Copilot<i class="fi" data-icon="open"></i></a>
+        <span class="tb-sep thumb-only" aria-hidden="true"></span>
+        <a class="tb-link thumb-only" id="askcopilot" href="https://github.com/copilot" target="_blank" rel="noopener" data-tip="Get headline ideas and a spelling check in GitHub Copilot (opens in a new tab)">Ask Copilot<i class="fi" data-icon="open"></i></a>
         <span class="spacer"></span>
-        <button class="tb-ib" id="reset" aria-label="Reset" data-tip="Reset" aria-haspopup="dialog"><i class="fi" data-icon="reset"></i></button>
-        <span class="tb-sep" aria-hidden="true"></span>
+        <button class="tb-ib thumb-only" id="reset" aria-label="Reset" data-tip="Reset" aria-haspopup="dialog"><i class="fi" data-icon="reset"></i></button>
+        <span class="tb-sep thumb-only" aria-hidden="true"></span>
+        <button class="tb-ib cover-only" id="motion" aria-label="Pause animation" data-tip="Pause animation"><i class="fi" data-icon="pause"></i></button>
+        <span class="tb-sep cover-only" aria-hidden="true"></span>
         <button class="tb-ib" id="preview" aria-label="Preview" data-tip="Preview in a post" aria-haspopup="dialog"><i class="fi" data-icon="eye"></i></button>
+        <span class="tb-sep" aria-hidden="true"></span>
         <button class="tb-ib" id="share" aria-label="Share" data-tip="Share" hidden><i class="fi" data-icon="share"></i></button>
         <button class="tb-ib" id="copy" aria-label="Copy image" data-tip="Copy image"><i class="fi" data-icon="copy"></i></button>
         <button class="tb-ib" id="download" aria-label="Download PNG"><i class="fi" data-icon="download"></i></button>
+        <button class="tb-ib cover-only" id="gif" aria-label="Download GIF" data-tip="Download GIF"><i class="fi" data-icon="gif"></i></button>
       </div>
       <div class="proof" id="proof">
         <canvas id="out" width="1920" height="1080" aria-label="Preview of the image"></canvas>
@@ -494,6 +528,17 @@ body{overflow:auto}
       <div class="tb-group"><span class="tb-label" id="lab-sugg">Accent</span><div class="swatches" id="sugg" role="radiogroup" aria-labelledby="lab-sugg"></div></div>
       <div class="tb-group"><span class="tb-label" id="lab-remv">Removed</span><div class="swatches" id="remv" role="radiogroup" aria-labelledby="lab-remv"></div></div>
      </div>
+     <div class="pane-sec">
+      <div class="tb-group" id="markgroup"><span class="tb-label" id="lab-mark">Edit formatting</span>
+        <div class="mark-tools" id="marktools" role="group" aria-labelledby="lab-mark">
+          <button class="tb-ib" id="fmt-strike" aria-pressed="false" aria-label="Strikethrough" data-tip="Strikethrough" disabled><i class="fi" data-icon="strike"></i></button>
+          <button class="tb-ib" id="fmt-hl" aria-pressed="false" aria-label="Highlight" data-tip="Highlight (in the Removed color)" disabled><span class="fi-stack"><i class="fi" data-icon="highlight"></i><i class="fi bar" data-icon="highlight-bar"></i></span></button>
+          <button class="tb-ib" id="fmt-accent" aria-pressed="false" aria-label="Accent color" data-tip="Accent color" disabled><span class="fi-stack"><i class="fi" data-icon="textcolor"></i><i class="fi bar" data-icon="textcolor-bar"></i></span></button>
+          <span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb-ib" id="fmt-clear" aria-label="Clear formatting" data-tip="Clear formatting" disabled><i class="fi" data-icon="clearfmt"></i></button>
+        </div>
+      </div>
+     </div>
     </aside>
      </div>
     </div>
@@ -535,6 +580,7 @@ body{overflow:auto}
       <button class="btn" data-r="secondary" id="pvshare"><i class="fi" data-icon="share"></i>Share</button>
       <button class="btn" data-r="close">Close</button>
     </div>
+    <button class="tb-ib dlg-x" data-r="close" aria-label="Close" data-tip="Close"><i class="fi" data-icon="dismiss"></i></button>
   </div>
 </div>
 <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
@@ -542,13 +588,14 @@ body{overflow:auto}
 
 <script src="system/icons.js"></script>
 <script src="system/textures.js"></script>
+<script src="system/sparkle.js"></script>
+<script src="system/gif.js"></script>
 <script src="system/code.js"></script>
 <script src="system/ocr.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
-const SAMPLE_LINES = ['Write your own', 'headline to export'];
-const SAMPLE_TEXT = SAMPLE_LINES.join(' ');
+const SAMPLE_TEXT = 'Write your own headline to export';
 const OLD_SAMPLES = ['Technical report on the unified GitHub Copilot inline suggestions model', 'Your headline goes here', 'Your title goes here'];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* theme: Dark unless someone picks Light, or the system's setting, in Settings */
@@ -577,8 +624,7 @@ const appEl = $('#app'), tbBtn = $('#tbtoggle');
 function showToolbar(on, keep = true){
   appEl.classList.toggle('tb-off', !on);
   $('#assetbar').inert = !on;
-  tbBtn.setAttribute('aria-expanded', String(on));
-  tbBtn.querySelector('span').textContent = on ? 'Hide toolbar' : 'Show toolbar';
+  tbBtn.setAttribute('aria-checked', String(on));
   if (keep) store.set('ui:toolbar', on);
 }
 tbBtn.addEventListener('click', () => { hideTip(); showToolbar(appEl.classList.contains('tb-off')); });
@@ -757,6 +803,12 @@ function coverDraw(ctx, img, W, H){
   const s = Math.max(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
   ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
 }
+/* where the VS Code wordmark sits, so a texture can keep quiet behind it */
+function wordmarkBox(){
+  setFont(meas, 'wordmark', F.wordmark.size, F.wordmark.tracking);
+  const w = meas.measureText(V.wordmark.text).width;
+  return { x: F.canvas.width - F.margin - w, y: F.margin, w, h: wmCapH };
+}
 function getBase(){
   const W = F.canvas.width, H = F.canvas.height, bg = bgDef(), img = bgImgs.get(bg.id);
   const key = [F.id, bg.id, S.tex, S.seed, img ? 1 : 0].join('|');
@@ -767,7 +819,7 @@ function getBase(){
   if (img) coverDraw(x, img, W, H);
   else { const g = x.createLinearGradient(0, 0, W, H); bg.swatch.forEach((c, i) => g.addColorStop(i / (bg.swatch.length - 1), c)); x.fillStyle = g; x.fillRect(0, 0, W, H); }
   const tex = window.BrandTextures && window.BrandTextures[S.tex];
-  if (tex) { x.save(); tex(x, { width: W, height: H, tint: bg.textureTint, seed: S.seed, scale: W / 1920, p: V.textures.find(t => t.id === S.tex) }); x.restore(); }
+  if (tex) { x.save(); tex(x, { width: W, height: H, tint: bg.textureTint, seed: S.seed, scale: W / 1920, p: V.textures.find(t => t.id === S.tex), quiet: [wordmarkBox()] }); x.restore(); }
   baseKey = key; return base;
 }
 /* shape rules, set per layout in the format file: Wide takes single images at least minRatio
@@ -818,7 +870,71 @@ function headlineTop(L, n){
   if (L.headline.verticalAlign === 'center') return Math.round((F.canvas.height - (capH + (n - 1) * F.headline.lineHeight)) / 2) + (L.headline.offsetY || 0);
   return L.headline.top;
 }
-function draw(ctx, placeholderHeadline = false){
+/* ---------- covers (the Newsletter): fixed lines of text on a drawn background ---------- */
+const cover = () => !!F && F.kind === 'cover';
+let coverBase = null, coverKey = '';
+function getCoverBase(format, { theme, seed }, frame){
+  const W = format.canvas.width, H = format.canvas.height, key = [format.id, theme, seed, frame].join('|');
+  if (coverBase && key === coverKey) return coverBase;
+  if (!coverBase) coverBase = document.createElement('canvas');
+  coverBase.width = W; coverBase.height = H;
+  if (window.AsciiSparkle) AsciiSparkle.render(coverBase.getContext('2d'), Object.assign({}, format.background, { width: W, height: H, theme, seed, frame }));
+  coverKey = key; return coverBase;
+}
+/* the lines sit at the bottom left in the blog headline's type: the letters' ink starts headline.left from the left edge and
+   the last line's baseline sits headline.bottom above the bottom edge. The eyebrow is an outlined tag at the top left (eyebrow.tag) */
+const EYEBROW_FAMILY = 'Cover Eyebrow';
+function drawCover(ctx, format = F, state = S.cover, frame = state.frame){
+  const W = format.canvas.width, H = format.canvas.height, h = format.headline, n = format.text.length;
+  const themes = format.background.themes, th = themes.find(t => t.id === state.theme) || themes[0];
+  const left = h.left ?? format.margin, last = H - (h.bottom ?? format.margin), first = last - (n - 1) * h.lineHeight;   /* (headline.left / bottom: where the letters start and the last baseline sits) */
+  ctx.clearRect(0, 0, W, H); ctx.drawImage(getCoverBase(format, state, frame), 0, 0);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  const put = t => ctx.measureText(t).actualBoundingBoxLeft;   /* (so the ink, not the advance, starts at left) */
+  setFont(ctx, 'headline', h.size, h.tracking); ctx.fillStyle = th.text || V.headline.color;
+  format.text.forEach((t, i) => ctx.fillText(t, left + put(t), first + i * h.lineHeight));
+  const e = format.eyebrow;
+  if (e && e.text) {
+    const headlineCap = e.tag ? 0 : ctx.measureText('H').actualBoundingBoxAscent;
+    ctx.font = `${e.font.weight || 400} ${e.size}px "${EYEBROW_FAMILY}", ui-monospace, monospace`; if ('letterSpacing' in ctx) ctx.letterSpacing = (e.tracking || 0) + 'px';
+    const color = th.eyebrow || th.text || V.headline.color, T = e.tag; ctx.fillStyle = color;
+    if (T) {
+      /* a tag: the label in an outlined box at the top left, on the title's margins (its left edge where the title's letters
+         start, its top edge as far from the top as the title's last baseline is from the bottom). padX and padY are the space
+         between the outline's outer edge and the letters' ink (the capitals, top and bottom); the outline is drawn inside the box */
+      const inkL = ctx.measureText(e.text).actualBoundingBoxLeft, last = e.text.slice(-1);
+      const inkR = ctx.measureText(e.text.slice(0, -1)).width + ctx.measureText(last).actualBoundingBoxRight, cap = ctx.measureText('H').actualBoundingBoxAscent;
+      const bx = left, by = h.bottom ?? format.margin, bw = T.padX * 2 + inkL + inkR, bh = T.padY * 2 + cap, sw = T.stroke || 1;
+      ctx.lineWidth = sw; ctx.strokeStyle = color; ctx.beginPath(); ctx.roundRect(bx + sw / 2, by + sw / 2, bw - sw, bh - sw, Math.max(0, (T.radius || 0) - sw / 2)); ctx.stroke();
+      ctx.fillText(e.text, bx + T.padX + inkL, by + T.padY + cap);
+    } else ctx.fillText(e.text, left + put(e.text), first - headlineCap - (e.gap ?? 0));   /* (without a tag: just above the title) */
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  }
+}
+let eyebrowFont = null;
+function loadEyebrowFont(){
+  const e = F.eyebrow; if (!e || !e.font || !e.font.file) return Promise.resolve();
+  if (!eyebrowFont) eyebrowFont = new FontFace(EYEBROW_FAMILY, `url("${e.font.file}")`, { weight: String(e.font.weight || 400) }).load().then(f => { document.fonts.add(f); }).catch(() => {});
+  return eyebrowFont;
+}
+function saveCover(){ store.set('state:' + F.id, { theme: S.cover.theme, seed: S.cover.seed }); }
+function chooseCoverTheme(id){ if (id === S.cover.theme) return; S.cover.theme = id; setValue(dds.color, id); saveCover(); updateActions(); render(true); }
+function shuffleCover(){ S.cover.seed = Math.floor(Math.random() * 1e6) + 1; saveCover(); render(true); }
+async function loadCover(saved){
+  const B = F.background;
+  S.cover = { theme: B.themes.some(t => t.id === saved.theme) ? saved.theme : B.themes[0].id, seed: Number.isFinite(saved.seed) ? saved.seed : (B.seed ?? 3), frame: 0, playing: false };
+  hist.undo.length = hist.redo.length = 0;
+  await Promise.all([loadFont(), loadEyebrowFont()]);
+  coverKey = ''; S.res = { status: 'ok', lines: F.text.map(t => ({ text: t })) };
+  fillDD(dds.color, B.themes.map(t => ({ id: t.id, name: t.name, dot: t.swatch })), S.cover.theme);
+  const b = $('#texshuffle'); b.dataset.tip = 'New arrangement'; b.setAttribute('aria-label', 'New arrangement');
+  const st = $('#status'); st.className = 'status'; st.textContent = '';
+  appEl.classList.remove('has-code');
+  updateActions(); render(false); $('#load').hidden = true;
+  const m = store.get('ui:motion'); setMotion(typeof m === 'boolean' ? m : !reduced, false);   /* (plays unless the system asks for less motion, or it was paused) */
+}
+function draw(ctx){
+  if (cover()) return drawCover(ctx);
   const W = F.canvas.width, H = F.canvas.height, L = layout();
   ctx.clearRect(0, 0, W, H);
   ctx.drawImage(getBase(), 0, 0);
@@ -836,15 +952,12 @@ function draw(ctx, placeholderHeadline = false){
       else paint(q.img, q.x, q.y, q.w, q.h, q.clip);
     }
   }
-  const lines = placeholderHeadline ? SAMPLE_LINES : S.res.lines.map(ln => ln.text);
+  const lines = S.res.lines;
   if (lines.length) {
     setFont(ctx, 'headline', F.headline.size, F.headline.tracking);
     ctx.fillStyle = V.headline.color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     const top = headlineTop(L, lines.length);
-    ctx.save();
-    if (placeholderHeadline) ctx.globalAlpha *= 0.8;
-    lines.forEach((text, i) => ctx.fillText(text, L.headline.x + ctx.measureText(text).actualBoundingBoxLeft, top + capH + i * F.headline.lineHeight));
-    ctx.restore();
+    lines.forEach((ln, i) => ctx.fillText(ln.text, L.headline.x + ctx.measureText(ln.text).actualBoundingBoxLeft, top + capH + i * F.headline.lineHeight));
   }
   setFont(ctx, 'wordmark', F.wordmark.size, F.wordmark.tracking);
   ctx.fillStyle = V.wordmark.color; ctx.textAlign = 'right';
@@ -866,6 +979,7 @@ function render(fade){
   });
 }
 function drawOverlays(){
+  if (cover()) return;
   const W = F.canvas.width, H = F.canvas.height, L = layout(), m = F.margin, A = L.image.area;
   const slot = $('#slot'), cut = $('#cutoff'), tw = tooWide(L, S.image), ts = tooSquare(L, S.image), bleed = !!L.image.bleedBottom;
   slot.hidden = !!S.image; cut.hidden = !(tw || ts);
@@ -995,24 +1109,30 @@ function layoutThumb(L){
 const fillLayouts = () => fillDD(dds.layout, F.layouts.map(L => ({ id: L.id, name: L.name, desc: L.description, thumb: () => layoutThumb(L) })), S.layout);
 
 /* ---------- swatches: color and texture, one click each ---------- */
+/* items can come in rows (it.row): each row is a line of its own. Left and right move along the colors,
+   up and down move to the same place in the row above or below. */
 function swatchGroup(box, items, paint, onPick){
   box.textContent = '';
+  let line = null, row = null;
   for (const it of items) {
+    if (!line || (it.row || 0) !== row) { row = it.row || 0; line = document.createElement('div'); line.className = 'sw-row'; box.appendChild(line); }
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'sw'; b.dataset.id = it.id; b.dataset.tip = it.name;
     b.setAttribute('role', 'radio'); b.setAttribute('aria-label', it.name);
     paint(b, it); b.addEventListener('click', () => onPick(it.id));
-    box.appendChild(b);
+    line.appendChild(b);
   }
   box.onkeydown = e => {
-    const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
-    if (!(e.key in keys)) return;
+    if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
     e.preventDefault();
-    const bs = [...box.children], i = bs.indexOf(document.activeElement), next = bs[(i + keys[e.key] + bs.length) % bs.length];
+    const rows = [...box.querySelectorAll('.sw-row')].map(r => [...r.children]), all = rows.flat(), cur = document.activeElement;
+    let next;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const i = all.indexOf(cur); next = all[(i + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]; }
+    else { const r = rows.findIndex(x => x.includes(cur)), c = rows[r].indexOf(cur), to = rows[(r + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]; next = to[Math.min(c, to.length - 1)]; }
     next.focus(); onPick(next.dataset.id);
   };
 }
-function markSwatch(box, id){ for (const b of box.children) { const on = b.dataset.id === id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; } }
+function markSwatch(box, id){ for (const b of box.querySelectorAll('.sw')) { const on = b.dataset.id === id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; } }
 /* color and texture: drop-downs on the asset's toolbar (color with a dot, texture with its icon) */
 function colorDot(c){ const d = document.createElement('span'); d.className = 'cdot'; d.style.setProperty('--c', c); d.setAttribute('aria-hidden', 'true'); return d; }
 const fillColors = () => fillDD(dds.color, V.backgrounds.map(bg => ({ id: bg.id, name: bg.name, dot: bg.swatchColor })), S.bg);
@@ -1053,6 +1173,7 @@ function setStatus(kind, msg, alt){
   if (alt) { const b = document.createElement('button'); b.className = 'link'; b.textContent = `Switch to ${alt.name}`; b.onclick = () => chooseLayout(alt.id); sp.append(' '); sp.appendChild(b); }
 }
 function updateHeadline(){
+  if (cover()) { updateActions(); return; }
   const L = layout();
   S.res = breakHeadline(S.text, L);
   const len = tidy(S.text).length;
@@ -1097,7 +1218,7 @@ function segments(){   /* the slice of S.text on each drawn line; the one space 
   return first.map((fw, i) => [i ? starts[fw] : 0, i < first.length - 1 ? starts[first[i + 1]] - 1 : t.length]);
 }
 function renderEditor(keepSel){
-  if (!F) return;
+  if (!F || cover()) return;
   const k = proof.clientWidth / F.canvas.width; if (!k) return;
   const L = layout(), H = F.headline, focused = document.activeElement === ed;
   const sel = keepSel && focused && !composing ? domRead() : null;
@@ -1228,7 +1349,7 @@ ed.addEventListener('blur', () => {
   else updateHeadline();
   hist.kind = '';
 });
-new ResizeObserver(() => { renderEditor(true); if (F) renderCodeEditors(S.image ? panelsFor(layout()) : null); }).observe(proof);
+new ResizeObserver(() => { if (!F || cover()) return; renderEditor(true); renderCodeEditors(S.image ? panelsFor(layout()) : null); }).observe(proof);
 
 /* ---------- image ---------- */
 /* an image by its file name (a long one shortened in the middle, keeping its ending) */
@@ -1245,6 +1366,7 @@ function shapeAlt(L, shape){
   return alt && alt.id !== L.id ? alt : null;
 }
 function imageNote(){   /* one line under the canvas, only when there's something to know */
+  if (cover()) return;
   const el = $('#imgnote'), L = layout(); el.hidden = true; el.textContent = '';
   if (!S.image) {   /* (with no headline yet either, the headline hint already says both) */
     if (F && S.res && S.text !== SAMPLE_TEXT && S.res.status !== 'empty') { const sp = document.createElement('span'); sp.textContent = 'Add an image to export.'; el.className = 'status hint'; el.appendChild(sp); el.hidden = false; }
@@ -1382,7 +1504,7 @@ function convertImage(img){
 const darkFor = (L, img) => !!(img && img.kind && (L.image.darkMode || []).includes(img.kind === 'invert' ? 'light' : 'dark'));
 const darkActive = img => !!(img && img.dark && darkFor(layout(), img));
 function ensureConv(){ for (const img of [S.image, S.image2]) if (darkActive(img) && !img.conv) img.conv = convertImage(img); }
-function updateImageUI(){ ensureConv(); if (F) updateHeadline(); else imageNote(); }
+function updateImageUI(){ if (cover()) return; ensureConv(); if (F) updateHeadline(); else imageNote(); }
 function prepImage(img){
   img.info = analyzeImage(img.src, img.w, img.h);
   img.kind = darkKind(img.info);
@@ -1409,6 +1531,7 @@ function loadFile(file){
 }
 /* one file fills the target slot; two files at once make a side by side (where the layout allows it) */
 async function useFiles(files, slot = 1){
+  if (cover()) return;   /* (a cover takes no images) */
   files = [...files].filter(f => f && f.type && f.type.startsWith('image/')).slice(0, 2);
   if (!files.length) { toast('Use a PNG, JPG or WebP image.'); return; }
   const imgs = (await Promise.all(files.map(loadFile))).filter(Boolean);
@@ -1459,7 +1582,7 @@ const codeReady = img => !!(img && img.code && img.code.state === 'ready');
 const useCode = img => codeReady(img) && S.codeView === 'code';
 const codeBusy = () => [S.image, S.image2].some(i => i && i.code && (i.code.state === 'checking' || i.code.state === 'reading'));
 const slotOf = img => img === S.image2 ? 2 : 1;
-const codePalette = () => CR.palette({ s: S.code.suggestion, r: S.code.removal, strike: S.code.strike, addText: S.code.addText, names: S.code.names }, { win: V.imageContainer.color, border: V.code.panelBorder });
+const codePalette = () => CR.palette({ s: S.code.suggestion, r: S.code.removal, addText: S.code.addText, names: S.code.names }, { win: V.imageContainer.color, border: V.code.panelBorder });
 const codeOpts = fit => Object.assign({ P: codePalette(), font: V.code.font, lineNums: true, dim: false }, fit);
 
 function stopCode(img){ if (img && img.code && img.code.ctl) img.code.ctl.abort(); }
@@ -1561,6 +1684,7 @@ function codeAspect(img){
 
 /* ---------- second toolbar ---------- */
 function codeUI(){
+  if (cover()) return;
   const imgs = [S.image, S.image2].filter(Boolean), st = imgs.map(i => i.code && i.code.state);
   const reading = st.includes('reading'), ready = st.includes('ready'), retry = st.includes('error'), show = reading || ready || retry;
   const can = img => !!(OCR && img && img.src && !img.code);   /* Redraw as code, until it has been read */
@@ -1574,17 +1698,19 @@ function codeUI(){
     for (const g of r.segs) kinds.add(g.k);
     if (r.box && r.box.length) { boxes = true; for (const b of r.box) for (const g of b) kinds.add(g.k); }
   }
-  const uses = { '#sugg': true, '#remv': kinds.has('del') || kinds.has('ldel') };
+  const uses = { '#sugg': true, '#remv': [...kinds].some(k => CR.REMOVED.has(k)) || kinds.has('ldel') };
   for (const id of ['#sugg', '#remv']) { const g = $(id).closest('.tb-group'); g.hidden = !ready || !uses[id]; g.classList.toggle('off', !ready || S.codeView !== 'code'); }
   for (const id of ['#fs-r', '#lh-r']) { const g = $(id).closest('.tb-group'); g.hidden = !ready; g.classList.toggle('off', !ready || S.codeView !== 'code'); }
+  $('#markgroup').hidden = !ready; $('#markgroup').classList.toggle('off', !ready || S.codeView !== 'code');
   codeSizeUI(); rowStarts($('#codebar'));
   for (const sec of document.querySelectorAll('.pane-sec')) sec.hidden = [...sec.querySelectorAll('.tb-group')].every(g => g.hidden);
   if (V) { markSwatch($('#sugg'), S.code.suggestion); markSwatch($('#remv'), S.code.removal); }
+  markUI();
   if (F) { imageNote(); updateActions(); }
 }
 /* a toolbar is one Tab stop; the arrow keys (and Home, End) move along it */
 function roving(bar){
-  const items = () => [...bar.querySelectorAll('button, a[href]')].filter(b => !b.hidden && !b.disabled);
+  const items = () => [...bar.querySelectorAll('button, a[href]')].filter(b => !b.hidden && !b.disabled && b.getClientRects().length);
   const set = el => items().forEach(b => { b.tabIndex = b === el ? 0 : -1; });
   set(items()[0]);
   bar.addEventListener('focusin', e => { if (items().includes(e.target)) set(e.target); });
@@ -1619,7 +1745,7 @@ function glideCode(k, v){
 }
 /* the text size and line height the code is drawn at now (kept up to date as the layout changes) */
 function codeSizeUI(){
-  if (!F || !V || $('#fs-r').closest('.tb-group').hidden) return;
+  if (!F || !V || cover() || $('#fs-r').closest('.tb-group').hidden) return;
   const fit = panelsFor(layout()).code;
   if (!fit) return;
   /* the text size slider ends at the largest size the code fits at */
@@ -1634,11 +1760,73 @@ function codeSizeUI(){
   lr.style.setProperty('--p', (lr.value - lhLo) / (CODE_LH.max - lhLo) * 100 + '%');
   $('#lh-dn').disabled = fit.LH <= lhLo + 0.001; $('#lh-up').disabled = fit.LH >= CODE_LH.max - 0.001;
 }
+/* ---------- marking selected code as removed, or clearing its mark ---------- */
+let markSel = null;   /* the selection in the code that the mark buttons act on: { reg, a, b } */
+function selNow(){
+  const s = getSelection(); if (!s.rangeCount) return null;
+  for (const reg of regions.values()) if (reg.root.contains(s.anchorNode) && reg.root.contains(s.focusNode)) {
+    const sel = codeSel(reg); if (!sel) return null;
+    const [a, b] = sel; if (a.li === b.li && a.col === b.col) return null;
+    if (ckey(reg.lines[a.li].src) !== ckey(reg.lines[b.li].src)) return null;   /* from the code into a suggestion box */
+    return { reg, a, b };
+  }
+  return null;
+}
+/* each line of the selection: its source and the columns it covers */
+const selLines = ms => { const out = [];
+  for (let li = ms.a.li; li <= ms.b.li; li++) { const src = ms.reg.lines[li].src; if (ckey(src) !== ckey(ms.reg.lines[ms.a.li].src)) continue;
+    const len = CR.plain(segsAt(ms.reg.img.code.doc, src)).length; out.push({ src, a: li === ms.a.li ? ms.a.col : 0, b: li === ms.b.li ? ms.b.col : len }); }
+  return out; };
+/* the text toolbar for selected code: the Strikethrough, Highlight and Accent color toggles show whether all of it is crossed out,
+   highlighted or accent-colored; Clear formatting turns it all back into plain code */
+const fmtNow = ms => { const fs = selLines(ms).map(l => CR.formatIn(segsAt(ms.reg.img.code.doc, l.src), l.a, l.b)).filter(Boolean);
+  return fs.length ? { strike: fs.every(f => f.strike), hl: fs.every(f => f.hl), accent: fs.every(f => f.accent), any: fs.some(f => f.any) } : null; };
+function markUI(){
+  const ms = markSel && regions.get(markSel.reg.key) === markSel.reg && markSel.reg.img.code && S.codeView === 'code' ? markSel : null;
+  const f = ms ? fmtNow(ms) : null;
+  for (const [id, k] of [['#fmt-strike', 'strike'], ['#fmt-hl', 'hl'], ['#fmt-accent', 'accent']]) { $(id).disabled = !f; $(id).setAttribute('aria-pressed', String(!!(f && f[k]))); }
+  $('#fmt-clear').disabled = !(f && f.any);
+  $('#fmt-hl').style.setProperty('--bar', S.code.removal); $('#fmt-accent').style.setProperty('--bar', S.code.suggestion);
+}
+document.addEventListener('selectionchange', () => {
+  const ms = selNow();
+  if (ms) markSel = ms;
+  else if (!(document.activeElement && document.activeElement.closest('#marktools'))) markSel = null;   /* tabbing to the buttons keeps it */
+  markUI();
+});
+function codeFormat(what){
+  const ms = markSel; if (!ms || regions.get(ms.reg.key) !== ms.reg) return;
+  const f = fmtNow(ms); if (!f) return;
+  if (what === 'clear' && !f.any) return;
+  const on = what === 'clear' ? false : !f[what], doc = ms.reg.img.code.doc; codeUndoPush(ms.reg.img, 'other');
+  for (const l of selLines(ms)) { const next = CR.setFormat(segsAt(doc, l.src), l.a, l.b, what, on);
+    if (l.src.b == null) doc.rows[l.src.r].segs = next; else doc.rows[l.src.r].box[l.src.b] = next; }
+  const back = document.activeElement && document.activeElement.closest('#marktools') ? document.activeElement : null;
+  render(false); renderCodeEditors(panelsFor(layout()), null); codeUI();
+  reselect(ms);   /* keep the same text selected, so another button can follow */
+  if (back) back.focus();
+}
+function reselect(ms){
+  const reg = regions.get(ms.reg.key); if (!reg) return;
+  const node = (li, col) => { const d = reg.root.children[li], t = d && d.firstChild && d.firstChild.nodeType === 3 ? d.firstChild : null; return t ? [t, Math.min(col, t.length)] : [d, 0]; };
+  try { getSelection().setBaseAndExtent(...node(ms.a.li, ms.a.col), ...node(ms.b.li, ms.b.col)); } catch (e) {}
+  markSel = Object.assign({}, ms, { reg }); markUI();
+}
+for (const [id, what] of [['#fmt-strike', 'strike'], ['#fmt-hl', 'hl'], ['#fmt-accent', 'accent'], ['#fmt-clear', 'clear']]) {
+  $(id).addEventListener('pointerdown', e => e.preventDefault());   /* keep the selection in the code */
+  $(id).addEventListener('click', () => codeFormat(what));
+}
+
+/* the color lists come in rows: [{row, hidden, colors: [...]}, ...] (a plain list of colors is one row); hidden rows are kept but not offered */
+const codeRows = list => (list[0] && list[0].colors ? list : [{ colors: list }]).filter(r => !r.hidden);
+const codeOffered = list => codeRows(list).flatMap(r => r.colors.map(c => c.color));
 function setCode(k, v){ S.code[k] = v; store.set('code', S.code); codeUI(); render(true); }
 function buildCodeBar(){
   const paint = (b, it) => { b.style.setProperty('--c', it.color); b.innerHTML = '<i></i>'; };
-  swatchGroup($('#sugg'), V.code.suggestionColors.map(c => ({ id: c.color, name: `${c.name}: names, suggestions and added code`, color: c.color })), paint, id => setCode('suggestion', id));
-  swatchGroup($('#remv'), V.code.removalColors.map(c => ({ id: c.color, name: `${c.name}: removed code`, color: c.color })), paint, id => setCode('removal', id));
+  const rowsOf = (list, what) => { const rows = codeRows(list);
+    return rows.flatMap((r, i) => r.colors.map(c => ({ id: c.color, row: i, color: c.color, name: `${c.name}${i && rows.length > 1 && r.row ? ` (${r.row})` : ''}: ${what}` }))); };
+  swatchGroup($('#sugg'), rowsOf(V.code.suggestionColors, 'names, suggestions and added code'), paint, id => setCode('suggestion', id));
+  swatchGroup($('#remv'), rowsOf(V.code.removalColors, 'removed code'), paint, id => setCode('removal', id));
   const fitNow = () => panelsFor(layout()).code;
   $('#fs-dn').onclick = () => { const f = fitNow(); if (f) glideCode('size', Math.max(codeMin(f.pair), Math.round(f.fs) - 2)); };
   $('#fs-up').onclick = () => { const f = fitNow(); if (f) glideCode('size', Math.min(Math.floor(f.cap + 0.001), Math.round(f.fs) + 2)); };
@@ -1704,7 +1892,7 @@ function caretNow(){   /* where the caret is, by source line, so it survives a r
 function renderCodeEditors(lay, caret){
   const k = proof.clientWidth / F.canvas.width; if (!k) return;
   Object.assign(codeLayer.style, { width: F.canvas.width + 'px', height: F.canvas.height + 'px', transform: `scale(${k})` });
-  const keep = caret || caretNow(), want = new Map();
+  const keep = caret || caretNow(), want = new Map(), rebuilt = new Set();
   if (lay && lay.code) for (const q of lay.panels) if (q.kind === 'code') {
     const o = codeOpts(lay.code), g = CR.panelGeom(q.m, q.x, q.y, o), doc = q.img.code.doc, slot = slotOf(q.img);
     want.set(slot + ':main', { img: q.img, x: g.codeX, top: g.top, w: q.x + q.w - g.codeX - o.fs * 0.9, lines: q.m.vis.map(v => ({ src: v.src, off: v.off || 0 })), fit: lay.code });
@@ -1720,12 +1908,13 @@ function renderCodeEditors(lay, caret){
     const texts = spec.lines.map(l => CR.plain(segsAt(doc, l.src))), kids = reg.root.children;
     if (codeComposing && reg.root.contains(document.activeElement)) continue;
     if (kids.length !== texts.length || texts.some((t, i) => kids[i].textContent !== t || (!t) !== !!kids[i].querySelector('br'))) {
-      reg.root.textContent = '';
+      reg.root.textContent = ''; rebuilt.add(key);
       texts.forEach(t => { const d = document.createElement('div'); d.className = 'ln'; if (t) d.textContent = t; else d.appendChild(document.createElement('br')); reg.root.appendChild(d); });
     }
     spec.lines.forEach((l, i) => { reg.root.children[i].style.marginLeft = l.off * cw + 'px'; });
   }
-  if (keep) { const reg = regions.get(keep.key); if (reg) { const li = reg.lines.findIndex(l => l.src.r === keep.src.r && l.src.b === keep.src.b); if (li >= 0) placeCaret(reg, li, keep.col); } }
+  /* put the caret back where it was when the lines were rebuilt (or where an edit asks); otherwise the selection is still right */
+  if (keep && (caret || rebuilt.has(keep.key))) { const reg = regions.get(keep.key); if (reg) { const li = reg.lines.findIndex(l => l.src.r === keep.src.r && l.src.b === keep.src.b); if (li >= 0) placeCaret(reg, li, keep.col); } }
   /* the Tab arrow in the gutter: a handle over each one, to drag it (or move it with the arrow keys) to another line */
   const marks = new Map();
   if (lay && lay.code) for (const q of lay.panels) if (q.kind === 'code') {
@@ -1929,10 +2118,16 @@ proof.addEventListener('pointerleave', () => { $('#imgzone').classList.remove('h
 
 /* ---------- actions ---------- */
 function filename(){
+  if (cover()) return `${F.export.filenamePrefix}-${S.cover.theme}.png`;
   const slug = tokens(S.text).join(' ').replace(/\u00A0/g, ' ').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().split(/\s+/).slice(0, 7).join('-').slice(0, 60) || 'untitled';
   return `${F.export.filenamePrefix}-${slug}.png`;
 }
 function updateActions(){
+  if (cover()) {
+    for (const id of ['#download', '#copy', '#share']) $(id).disabled = false; $('#download').dataset.tip = `Download PNG: ${filename()}`;
+    const G = gifSpec(); $('#gif').disabled = gifBusy; if (!gifBusy) $('#gif').dataset.tip = `Download GIF: ${G.width} × ${G.height}, a ${G.seconds}-second loop`;
+    return;
+  }
   const L = layout(), wide = tooWide(L, S.image), square = tooSquare(L, S.image), reading = codeBusy(), long = codeTooLong(L);
   /* (the sample headline is there to be replaced, so it can't be exported) */
   const sample = S.text === SAMPLE_TEXT || !tidy(S.text), noImage = !S.image, overLimit = tidy(S.text).length > L.charLimit, blocked = wide || square || reading || long || sample || noImage || overLimit || ['empty', 'too-long', 'too-short'].includes(S.res.status);
@@ -1964,7 +2159,7 @@ function resetAsset(){
 /* a dialog (WinUI ContentDialog): resolves to the button pressed, 'primary', 'secondary' or 'close' (Esc). Tab stays inside it,
    Enter presses the focused button, and focus goes back where it was when it closes. */
 function openDialog(id){
-  const box = $('#' + id), btns = [...box.querySelectorAll('.dlg-cmds button')], back = document.activeElement;
+  const box = $('#' + id), cmds = [...box.querySelectorAll('.dlg-cmds button')], btns = [...cmds, ...box.querySelectorAll('.dlg-x')], back = document.activeElement;
   return new Promise(res => {
     const done = ok => {
       box.removeEventListener('keydown', key); btns.forEach(b => { b.onclick = null; });
@@ -1973,7 +2168,7 @@ function openDialog(id){
       if (back && back.isConnected && !back.disabled) back.focus({ preventScroll: true });
       res(ok);
     };
-    const btnsLive = () => btns.filter(b => !b.hidden && !b.disabled);
+    const btnsLive = () => cmds.filter(b => !b.hidden && !b.disabled);
     const key = e => {
       if (e.key === 'Escape') { e.preventDefault(); done('close'); }
       else if (e.key === 'Tab') { const tab = [...box.querySelectorAll('button')].filter(b => !b.hidden && !b.disabled && b.tabIndex !== -1), i = tab.indexOf(document.activeElement), j = (i + (e.shiftKey ? -1 : 1) + tab.length) % tab.length; e.preventDefault(); tab[j].focus(); }
@@ -1981,7 +2176,7 @@ function openDialog(id){
     btns.forEach(b => { b.onclick = () => done(b.dataset.r); });
     box.addEventListener('keydown', key);
     hideTip(); appEl.inert = true; box.hidden = false; void box.offsetWidth; box.classList.add('on');
-    (btnsLive()[0] || btns[btns.length - 1]).focus({ preventScroll: true });   /* the action is the default button: accent, and focused */
+    (btnsLive()[0] || cmds[cmds.length - 1]).focus({ preventScroll: true });   /* the action is the default button: accent, and focused */
   });
 }
 $('#reset').addEventListener('click', async () => {
@@ -1995,17 +2190,26 @@ const canShareFiles = (() => { try { return !!(navigator.canShare && navigator.c
 $('#share').hidden = $('#pvshare').hidden = !canShareFiles;
 async function shareImage(){
   let blob; try { blob = await canvasBlob(); } catch (e) { toast('The image could not be created.'); return; }
-  try { await navigator.share({ files: [new File([blob], filename(), { type: 'image/png' })], title: tidy(S.text) }); }
+  try { await navigator.share({ files: [new File([blob], filename(), { type: 'image/png' })], title: cover() ? F.text.join(' ') : tidy(S.text) }); }
   catch (e) { if (e && e.name !== 'AbortError') toast("This image couldn't be shared. Use Copy or Download instead."); }
 }
 $('#share').addEventListener('click', () => { hideTip(); shareImage(); });
 
 /* ---------- Preview: the image in a link post, light or dark feed, before posting ---------- */
-/* the image as exported, with placeholder text for a missing headline and a container for a missing image */
+/* the image as exported, except that what isn't there yet shows as a placeholder: two headline lines,
+   and the empty image container */
 function previewCanvas(){
   const c = document.createElement('canvas'); c.width = out.width; c.height = out.height;
-  const x = c.getContext('2d'), L = layout();
-  draw(x, S.text === SAMPLE_TEXT || !tidy(S.text));
+  if (cover()) { draw(c.getContext('2d')); return c; }   /* (a cover has nothing missing to stand in for) */
+  const x = c.getContext('2d'), L = layout(), noText = S.text === SAMPLE_TEXT || !tidy(S.text), keep = S.res;
+  if (noText) S.res = Object.assign({}, S.res, { lines: [] });
+  try { draw(x); } finally { S.res = keep; }
+  if (noText) {
+    const top = headlineTop(L, 2), max = headlineMax(L);
+    x.fillStyle = V.headline.color; x.globalAlpha = 0.35;
+    [0.82, 0.56].forEach((w, i) => { x.beginPath(); x.roundRect(L.headline.x, top + i * F.headline.lineHeight, max * w, capH, capH / 5); x.fill(); });
+    x.globalAlpha = 1;
+  }
   if (!S.image) {
     const A = L.image.area, r = F.imageContainer.radius;
     x.fillStyle = V.imageContainer.color; x.beginPath(); x.roundRect(A.x, A.y, A.width, L.image.bleedBottom ? A.height + r * 2 : A.height, r); x.fill();
@@ -2017,15 +2221,13 @@ function pvThemeUI(){ $('#pvpost').classList.toggle('dark', pvTheme === 'dark');
 for (const b of $('#pvtheme').children) b.onclick = () => { pvTheme = b.dataset.v; store.set('ui:pvtheme', pvTheme); pvThemeUI(); };
 $('#pvtheme').addEventListener('keydown', e => { if (['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); pvTheme = pvTheme === 'light' ? 'dark' : 'light'; store.set('ui:pvtheme', pvTheme); pvThemeUI(); $(`#pvtheme [data-v="${pvTheme}"]`).focus(); } });
 $('#preview').addEventListener('click', async () => {
-  hideTip();
-  const P = V.preview || {}, head = tidy(S.text), real = head && S.text !== SAMPLE_TEXT, logo = $('#pvlogo');
-  $('#pvimg').alt = real ? '' : SAMPLE_TEXT;
-  $('#pvimg').src = previewCanvas().toDataURL('image/png');
+  hideTip(); $('#pvimg').src = previewCanvas().toDataURL('image/png');
+  const P = V.preview || {}, head = tidy(S.text), real = !cover() && head && S.text !== SAMPLE_TEXT, logo = $('#pvlogo');
   $('#pvname').textContent = P.name || V.brand; $('#pvdomain').textContent = P.domain || '';
   const fl = Number(P.followers) || 0; $('#pvfollowers').textContent = fl ? `${fl.toLocaleString('en-US')} followers` : ''; $('#pvfollowers').hidden = !fl;
   if (P.logo && logo.getAttribute('src') !== P.logo) { $('#pvlogobox').classList.remove('none'); logo.onerror = () => $('#pvlogobox').classList.add('none'); logo.src = P.logo; }
   else if (!P.logo) $('#pvlogobox').classList.add('none');
-  $('#pvtitle').textContent = real ? head : ''; $('#pvtitle').classList.toggle('ph', !real);
+  $('#pvtitle').textContent = real ? head : ''; $('#pvtitle').classList.toggle('ph', !real);   /* (a cover's link title is the issue's, not known here) */
   const off = $('#download').disabled;
   $('#pvnote').textContent = off ? `${$('#download').dataset.tip}.` : ''; $('#pvnote').hidden = !off;
   $('#dlg-preview [data-r=primary]').disabled = $('#pvshare').disabled = off;
@@ -2042,9 +2244,7 @@ function fallbackSave(blob, name){
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   toast('If nothing downloaded, use Copy and paste the image instead.');
 }
-$('#download').addEventListener('click', async () => {
-  const name = filename();
-  let blob; try { blob = await canvasBlob(); } catch (e) { toast('The image could not be created.'); return; }
+async function saveBlob(blob, name){
   if (!downloads) { fallbackSave(blob, name); return; }
   try { await downloads.save({ filename: name, data: blob }); toast('Saved ' + name); }
   catch (e) {
@@ -2054,7 +2254,70 @@ $('#download').addEventListener('click', async () => {
     if (c === 'host_unavailable') { toast('This app cannot save files. Open the page in a browser to download.'); return; }
     fallbackSave(blob, name);
   }
+}
+$('#download').addEventListener('click', async () => {
+  const name = filename();
+  let blob; try { blob = await canvasBlob(); } catch (e) { toast('The image could not be created.'); return; }
+  saveBlob(blob, name);
 });
+
+/* ---------- motion: the Newsletter's background plays as a seamless loop, 12 frames a second ---------- */
+let motionRaf = 0, motionStart = 0, motionFrom = 0;
+const loopFrames = () => Math.max(1, Math.round((F && F.background && F.background.loop) || 36));
+function motionUI(){
+  const b = $('#motion'), on = !!(cover() && S.cover.playing), lab = on ? 'Pause animation' : 'Play animation', i = b.querySelector('.fi');
+  b.setAttribute('aria-label', lab); b.dataset.tip = lab; if (i.dataset.icon !== (on ? 'pause' : 'play')) { i.dataset.icon = on ? 'pause' : 'play'; i.innerHTML = fi(i.dataset.icon); }
+}
+function motionTick(now){
+  if (!cover() || !S.cover.playing) { motionRaf = 0; return; }
+  if (!motionStart) motionStart = now;
+  const f = (motionFrom + Math.floor((now - motionStart) * AsciiSparkle.FPS / 1000)) % loopFrames();
+  if (f !== S.cover.frame) { S.cover.frame = f; draw(octx); }
+  motionRaf = requestAnimationFrame(motionTick);
+}
+/* on: play from the current frame; off: hold it (so Download PNG and Copy give the frame on screen) */
+function setMotion(on, remember = true){
+  S.cover.playing = !!on; if (remember) store.set('ui:motion', !!on);
+  cancelAnimationFrame(motionRaf); motionRaf = 0;
+  if (on) { motionStart = 0; motionFrom = S.cover.frame; motionRaf = requestAnimationFrame(motionTick); }
+  motionUI();
+}
+$('#motion').addEventListener('click', () => { if (cover()) setMotion(!S.cover.playing); });
+
+/* ---------- GIF: the loop as an animated GIF for social posts ----------
+   format.gif sets the size; one loop of the background, at 12 frames a second, loops forever. The defaults
+   (1280 x 720, 36 frames) fit LinkedIn (250 frames, 5 MB) and X (1280 x 1080, 350 frames, 5 MB on mobile). */
+let gifBusy = false;
+function gifSpec(){ const G = (F && F.gif) || {}, frames = loopFrames(); return { width: G.width || 1280, height: G.height || 720, frames, seconds: +(frames / AsciiSparkle.FPS).toFixed(1) }; }
+async function downloadGif(){
+  if (!cover() || gifBusy || !window.GifEncoder) return;
+  const G = gifSpec(), fps = AsciiSparkle.FPS, name = filename().replace(/\.png$/i, '.gif'), b = $('#gif');
+  const format = F, state = { theme: S.cover.theme, seed: S.cover.seed };
+  gifBusy = true; b.disabled = true; b.setAttribute('aria-busy', 'true'); hideTip();
+  const pause = () => new Promise(r => setTimeout(r, 0));
+  try {
+    const full = document.createElement('canvas'); full.width = format.canvas.width; full.height = format.canvas.height;
+    const fctx = full.getContext('2d'), small = document.createElement('canvas'); small.width = G.width; small.height = G.height;
+    const sctx = small.getContext('2d', { willReadFrequently: true }); sctx.imageSmoothingEnabled = true; sctx.imageSmoothingQuality = 'high';
+    const grab = f => { drawCover(fctx, format, state, f); sctx.clearRect(0, 0, G.width, G.height); sctx.drawImage(full, 0, 0, G.width, G.height); return sctx.getImageData(0, 0, G.width, G.height).data; };
+    toast('Making the GIF…'); await pause();
+    const gif = GifEncoder.create(G.width, G.height);
+    gif.palette([0, Math.floor(G.frames / 3), Math.floor((2 * G.frames) / 3)].map(grab));
+    let shown = 0;
+    for (let f = 0; f < G.frames; f++) {
+      gif.frame(grab(f), Math.round(((f + 1) * 100) / fps) - Math.round((f * 100) / fps));
+      const pct = Math.floor(((f + 1) / G.frames) * 100); if (pct - shown >= 25 && f < G.frames - 1) { shown = pct - (pct % 25); toast(`Making the GIF… ${shown}%`); }
+      await pause();
+    }
+    const blob = new Blob(gif.finish(), { type: 'image/gif' });
+    await saveBlob(blob, name);
+  } catch (e) { toast('The GIF could not be created.'); }
+  finally {
+    gifBusy = false; b.removeAttribute('aria-busy');
+    updateActions();
+  }
+}
+$('#gif').addEventListener('click', downloadGif);
 $('#copy').addEventListener('click', async () => {
   try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': canvasBlob() })]); toast('Image copied. Paste it where you need it.'); }
   catch (e) { toast('Copying images is not allowed here. Use Download instead.'); }
@@ -2081,13 +2344,17 @@ function repaintTextures(){ fillTextures(); texMain(); }
 
 async function loadFormat(id){
   F = await getJSON(`system/formats/${id}.json`);
-  resolveLayouts();
+  /* a format can share another's headline type and margin ("headline": { "from": "blog" }) so the type system stays in one place */
+  if (F.headline && F.headline.from) { const src = await getJSON(`system/formats/${F.headline.from}.json`), { rules, note, ...type } = src.headline; F.headline = Object.assign({}, type, F.headline); F.margin = src.margin; }   /* (anything the format sets itself, such as left and bottom, wins) */
+  appEl.dataset.kind = F.kind || 'thumbnail';
+  if (!cover()) resolveLayouts();
   store.set('format', id);
   out.width = ghost.width = F.canvas.width; out.height = ghost.height = F.canvas.height;
   document.documentElement.style.setProperty('--ar', F.canvas.width / F.canvas.height);
   $('#dims').textContent = `${F.canvas.width} × ${F.canvas.height} px`;
   const fmt = V.formats.find(f => (f.id || f) === id); $('#assetbar').setAttribute('aria-label', (fmt && fmt.name) || 'Asset');
   const saved = store.get('state:' + id) || {};
+  if (cover()) return loadCover(saved);
   S.layout = F.layouts.some(l => l.id === saved.layout) ? saved.layout : F.layouts[0].id;
   S.bg = V.backgrounds.some(b => b.id === saved.bg) ? saved.bg : V.backgrounds[0].id;
   /* the first texture in values.json is the default; when that changes, everyone starts on the new one once */
@@ -2098,7 +2365,7 @@ async function loadFormat(id){
   hist.undo.length = hist.redo.length = 0;
   await loadFont();
   base = null; baseKey = '';
-  refreshMenus(); updateHeadline(); updateImageUI(); render(false);
+  refreshMenus(); updateHeadline(); updateImageUI(); codeUI(); render(false);
   loadBg(S.bg, true).then(() => { $('#load').hidden = true; render(true); V.backgrounds.forEach(b => loadBg(b.id, false).catch(() => {})); })
     .catch(() => { $('#load').hidden = true; toast('The background did not load.'); });
 }
@@ -2106,14 +2373,14 @@ async function boot(){
   try { V = await getJSON('system/values.json'); }
   catch (e) { setStatus('bad', 'The system files did not load. Reload the page.'); return; }
   makeDD('layout').onPick = chooseLayout; dds.layout.textOnly = true;   /* (the layout's name on the button; thumbnails only in its list) */
-  const dc = makeDD('color'); dc.onPick = chooseBg; dc.minW = 180;
+  const dc = makeDD('color'); dc.onPick = id => cover() ? chooseCoverTheme(id) : chooseBg(id); dc.minW = 180;
   const dt = makeDD('texture'); dt.onPick = chooseTex; dt.minW = 180; dt.icon = 'texture';
   /* settings: the theme, as Light, Dark or the system's */
   const th = makeDD('theme'); th.minW = 200; th.noChev = true; th.face = trig => trig.insertAdjacentHTML('afterbegin', `<i class="fi">${fi('settings')}</i>`);
   th.menu.dataset.head = 'Theme'; th.menu.classList.add('radio');
   th.onPick = id => { store.set('ui:theme', id); applyTheme(); };
   fillDD(th, [{ id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }, { id: 'system', name: 'Use system setting' }], store.get('ui:theme') || 'dark');
-  $('#texshuffle').addEventListener('click', () => chooseTex(S.tex));
+  $('#texshuffle').addEventListener('click', () => cover() ? shuffleCover() : chooseTex(S.tex));
   roving($('#assetbar'));
   /* the assets this tool makes; ones still being designed show as coming soon */
   const formats = V.formats.map(f => typeof f === 'string' ? { id: f, name: f } : f), ready = formats.filter(f => !f.soon);
@@ -2122,8 +2389,12 @@ async function boot(){
   const fillFormats = list => fillDD(dds.format, list.map(f => ({ id: f.id, name: f.name, disabled: !!f.soon })), store.get('format') || fid);
   S.image = S.image2 = null;
   S.code = Object.assign({}, V.code.defaults, store.get('code') || {}); S.codeView = 'code';
-  /* removed code is always crossed out, added code always colored, and suggestion boxes always beside the line */
-  Object.assign(S.code, { strike: true, addText: true, box: 'beside' });
+  /* added code is always colored and suggestion boxes always beside the line; each piece of removed code says itself
+     whether it's crossed out or highlighted (the Strikethrough and Highlight toggles) */
+  Object.assign(S.code, { addText: true, box: 'beside' }); delete S.code.strike; delete S.code.removedStyle;
+  /* a saved color that's no longer offered goes back to the default */
+  if (!codeOffered(V.code.suggestionColors).includes(S.code.suggestion)) S.code.suggestion = V.code.defaults.suggestion;
+  if (!codeOffered(V.code.removalColors).includes(S.code.removal)) S.code.removal = V.code.defaults.removal;
   buildCodeBar();
   await loadFormat(fid);
   fillFormats(formats);

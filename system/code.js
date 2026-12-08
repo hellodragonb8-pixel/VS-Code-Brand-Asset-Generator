@@ -5,7 +5,8 @@
   (by system/ocr.js) in a clean dark theme on a canvas (drawPanel).
 
   The code is kept as markup, one line per editor line:
-    [-text-] removed   [+text+] added   [~text~] ghost text   [|] cursor   [->|] Tab arrow
+    [-text-] removed, crossed out   [=text=] removed, highlighted   [-=text=-] removed, crossed out and highlighted
+    [+text+] added   [~text~] ghost text   [|] cursor   [->|] Tab arrow
     [--] / [++] at the start of a line: the whole line is removed / added
     @@suggest ... @@end: a suggestion box for the line above it
     @start N, @lang X: optional first lines
@@ -27,22 +28,22 @@ const ensure = (fg, bg, t) => { const k = fg + bg + t; if (memo.has(k)) return m
 const faded = (c, bg) => { for (let t = 0.5; t <= 1.001; t += 0.05) { const m = mix(bg, c, t); if (cr(m, bg) >= 4.6) return m; } return ensure(c, bg, 4.6); };
 
 const BASE = {dark:true, kw:'#8B8B92', label:'#A3A3A9', text:'#E4E4E0', name:'#FFFFFF', nameW:600, call:'#D2D2CC', str:'#C9C1B0', num:'#C9C1B0', self:'#8B8B92', punct:'#8E8E92', comment:'#8E8E92', gutter:'#808083', shadow:'rgba(0,0,0,0.45)'};
-/* c: {s, r, strike, addText, names}; base: {win, border} */
+/* c: {s, r, addText, names}; base: {win, border}. Each piece of removed text says itself whether it's crossed out, highlighted or both */
 function palette(c, base) {
   const b = Object.assign({}, BASE, base), w = b.win, P = Object.assign({}, b);
   P.lineHL = mix(w, b.text, 0.045); P.insCard = mix(w, c.s, 0.10); P.insStrong = mix(w, c.s, 0.26);
   P.insBand = mix(w, c.s, 0.06); P.insBorder = ensure(c.s, w, 3); P.delBand = mix(w, c.r, 0.08); P.delStrong = mix(w, c.r, 0.24);
   P.delLine = mix(w, c.r, 0.12); P.delLineBorder = mix(w, c.r, 0.42); P.insLine = mix(w, c.s, 0.12); P.insLineBorder = P.insBorder;
-  P.ghost = faded(c.s, P.lineHL); P.mark = c.s; P.strike = c.strike; P.addText = c.addText !== false; P.delText = ensure(c.r, P.delStrong, 4.6);
+  P.ghost = faded(c.s, P.lineHL); P.mark = c.s; P.addText = c.addText !== false; P.delText = ensure(c.r, P.delStrong, 4.6);
   if (c.names) P.name = ensure(c.s, w, 4.6);
   return P;
 }
 
 /* ---------- markup parsing and syntax colouring ---------- */
-const RE = /\[--\]|\[\+\+\]|\[->\|\]|\[-([\s\S]*?)-\]|\[\+([\s\S]*?)\+\]|\[~([\s\S]*?)~\]|\[\|\]/g;
+const RE = /\[--\]|\[\+\+\]|\[->\|\]|\[-=([\s\S]*?)=-\]|\[=([\s\S]*?)=\]|\[-([\s\S]*?)-\]|\[\+([\s\S]*?)\+\]|\[~([\s\S]*?)~\]|\[\|\]/g;
 function inline(raw) { const segs = []; let last = 0, m; RE.lastIndex = 0;
   while ((m = RE.exec(raw))) { if (m.index > last) segs.push({t: raw.slice(last, m.index), k: 'code'});
-    segs.push(m[0] === '[--]' ? {t: '', k: 'ldel'} : m[0] === '[++]' ? {t: '', k: 'ladd'} : m[0] === '[->|]' ? {t: '', k: 'tab'} : m[1] !== undefined ? {t: m[1], k: 'del'} : m[2] !== undefined ? {t: m[2], k: 'ins'} : m[3] !== undefined ? {t: m[3], k: 'ghost'} : {t: '', k: 'cursor'});
+    segs.push(m[0] === '[--]' ? {t: '', k: 'ldel'} : m[0] === '[++]' ? {t: '', k: 'ladd'} : m[0] === '[->|]' ? {t: '', k: 'tab'} : m[1] !== undefined ? {t: m[1], k: 'delhl'} : m[2] !== undefined ? {t: m[2], k: 'hl'} : m[3] !== undefined ? {t: m[3], k: 'del'} : m[4] !== undefined ? {t: m[4], k: 'ins'} : m[5] !== undefined ? {t: m[5], k: 'ghost'} : {t: '', k: 'cursor'});
     last = RE.lastIndex; }
   if (last < raw.length) segs.push({t: raw.slice(last), k: 'code'});
   return segs; }
@@ -110,12 +111,13 @@ function styleLine(segs, L) {
   const full = segs.map(s => s.t).join(''), pieces = []; let tp = 0;
   for (const t of tokenize(full, L)) { const ta = tp, tb = tp + t.s.length; tp = tb;
     for (const r of ranges) { const a = Math.max(ta, r.a), b = Math.min(tb, r.b); if (a < b) pieces.push({s: full.slice(a, b), k: t.k, d: r.d, col: a}); } }
-  return {pieces, cursors, len: full.length, decos: ranges.filter(r => (r.d === 'del' || r.d === 'ins') && r.b > r.a), indent: full.length - full.trimStart().length};
+  return {pieces, cursors, len: full.length, decos: ranges.filter(r => (HL.has(r.d) || r.d === 'ins') && r.b > r.a), indent: full.length - full.trimStart().length};
 }
 
 /* ---------- markup back to text, and edits that keep the highlights ---------- */
-const TEXT = new Set(['code', 'del', 'ins', 'ghost']);
-const segText = s => s.k === 'code' ? s.t : s.k === 'del' ? `[-${s.t}-]` : s.k === 'ins' ? `[+${s.t}+]` : s.k === 'ghost' ? `[~${s.t}~]` : s.k === 'cursor' ? '[|]' : s.k === 'tab' ? '[->|]' : s.k === 'ldel' ? '[--]' : s.k === 'ladd' ? '[++]' : '';
+/* removed text: crossed out (del), highlighted (hl) or both (delhl) */
+const TEXT = new Set(['code', 'del', 'hl', 'delhl', 'ins', 'ghost']), STRUCK = new Set(['del', 'delhl']), HL = new Set(['hl', 'delhl']), REMOVED = new Set(['del', 'hl', 'delhl']);
+const segText = s => s.k === 'code' ? s.t : s.k === 'del' ? `[-${s.t}-]` : s.k === 'hl' ? `[=${s.t}=]` : s.k === 'delhl' ? `[-=${s.t}=-]` : s.k === 'ins' ? `[+${s.t}+]` : s.k === 'ghost' ? `[~${s.t}~]` : s.k === 'cursor' ? '[|]' : s.k === 'tab' ? '[->|]' : s.k === 'ldel' ? '[--]' : s.k === 'ladd' ? '[++]' : '';
 function serialize(p) {
   const out = ['@start ' + p.start, '@lang ' + p.lang];
   for (const r of p.rows) { out.push(r.segs.map(segText).join('')); if (r.box && r.box.length) out.push('@@suggest', ...r.box.map(b => b.map(segText).join('')), '@@end'); }
@@ -147,6 +149,32 @@ function splitSegs(segs, at) {
   const left = {chars: e.chars.slice(0, at), marks: e.marks.filter(m => m.at <= at)};
   const right = {chars: e.chars.slice(at), marks: line.map(m => ({k: m.k, at: 0})).concat(e.marks.filter(m => (m.k === 'cursor' || m.k === 'tab') && m.at > at).map(m => ({k: m.k, at: m.at - at})))};
   return [implode(left), implode(right)]; }
+/* the text toolbar for selected code: Strikethrough, Highlight and Accent color toggles, and Clear formatting.
+   Spaces at either end of the range (such as the indent) are left as they are.
+   formatIn says whether all the text between a and b is crossed out, highlighted, or in the accent color (added code);
+   a whole line marked removed counts as highlighted, and one marked added as accent-colored.
+   setFormat turns one of them on or off for that text ('clear' takes everything off). Removed (crossed out or
+   highlighted) and added (accent color) don't mix: turning one on takes the other off. Text with none is plain code */
+function trimRange(chars, a, b) { a = Math.max(0, Math.min(a, chars.length)); b = Math.max(a, Math.min(b, chars.length));
+  while (a < b && /\s/.test(chars[a].ch)) a++; while (b > a && /\s/.test(chars[b - 1].ch)) b--; return [a, b]; }
+const wholeLine = (chars, a, b) => { const t = chars.map(c => c.ch).join(''); return a <= t.length - t.trimStart().length && b >= t.trimEnd().length; };
+function formatIn(segs, a, b) {
+  const e = explode(segs), [x, y] = trimRange(e.chars, a, b); if (x >= y) return null;
+  const whole = wholeLine(e.chars, x, y), line = k => whole && e.marks.some(m => m.k === k), cs = e.chars.slice(x, y);
+  return { strike: cs.every(c => STRUCK.has(c.k)), hl: line('ldel') || cs.every(c => HL.has(c.k)), accent: line('ladd') || cs.every(c => c.k === 'ins'), any: cs.some(c => c.k !== 'code') || line('ldel') || line('ladd') }; }
+function setFormat(segs, a, b, what, on) {
+  const e = explode(segs), [x, y] = trimRange(e.chars, a, b);
+  for (let i = x; i < y; i++) { const k = e.chars[i].k;
+    if (what === 'clear') { e.chars[i].k = 'code'; continue; }
+    if (what === 'accent') { e.chars[i].k = on ? 'ins' : k === 'ins' ? 'code' : k; continue; }
+    const st = what === 'strike' ? on : STRUCK.has(k), hl = what === 'hl' ? on : HL.has(k);
+    e.chars[i].k = st && hl ? 'delhl' : st ? 'del' : hl ? 'hl' : REMOVED.has(k) ? 'code' : k; }
+  /* across a whole line: turning the highlight off takes away its removed block, the accent off its added block, and
+     turning either kind on takes away the other kind's block */
+  if (x < y && wholeLine(e.chars, x, y)) {
+    const drop = what === 'clear' ? ['ldel', 'ladd'] : what === 'accent' ? (on ? ['ldel'] : ['ladd']) : (on ? ['ladd'] : what === 'hl' ? ['ldel'] : []);
+    e.marks = e.marks.filter(m => !drop.includes(m.k)); }
+  return implode(e); }
 function joinSegs(a, b) {
   const ea = explode(a), eb = explode(b), n = ea.chars.length;
   return implode({chars: ea.chars.concat(eb.chars), marks: ea.marks.concat(eb.marks.filter(m => m.k === 'cursor').map(m => ({k: m.k, at: m.at + n})))}); }
@@ -184,15 +212,15 @@ function rr(x, X, Y, w, h, r) { x.beginPath(); if (x.roundRect) x.roundRect(X, Y
 const TOK = {kw: 'kw', name: 'name', call: 'call', str: 'str', num: 'num', self: 'self', punct: 'punct', comment: 'comment', plain: 'text'};
 function drawLine(x, ln, X0, y, o, bg) {
   const {fs, lh, cw, P, font} = o, mid = y + lh / 2, rad = 3 * fs / 15;
-  for (const d of ln.decos) { if ((d.d === 'del' && P.strike) || (d.d === 'ins' && P.addText)) continue; x.fillStyle = d.d === 'del' ? P.delStrong : P.insStrong; const hh = Math.min(lh * 0.74, fs * 1.3); rr(x, X0 + d.a * cw - 1, mid - hh / 2, (d.b - d.a) * cw + 2, hh, rad); x.fill(); }
+  for (const d of ln.decos) { if (d.d === 'ins' && P.addText) continue; x.fillStyle = HL.has(d.d) ? P.delStrong : P.insStrong; const hh = Math.min(lh * 0.74, fs * 1.3); rr(x, X0 + d.a * cw - 1, mid - hh / 2, (d.b - d.a) * cw + 2, hh, rad); x.fill(); }
   for (const p of ln.pieces) {
-    const px = X0 + p.col * cw, base = p.d === 'del' ? (P.strike ? bg : P.delStrong) : p.d === 'ins' ? (P.addText ? bg : P.insStrong) : bg;
+    const px = X0 + p.col * cw, base = HL.has(p.d) ? P.delStrong : p.d === 'ins' ? (P.addText ? bg : P.insStrong) : bg;
     let col = P[TOK[p.k]] || P.text, ital = p.k === 'self' || p.k === 'comment', wt = p.k === 'name' ? P.nameW : 400;
     if (p.d === 'ghost') { col = P.ghost; ital = true; wt = 400; }
-    if (p.d === 'del' && P.strike) col = P.delText;
+    if (STRUCK.has(p.d)) col = P.delText;
     if (p.d === 'ins' && P.addText) col = P.insBorder;
     x.font = `${ital ? 'italic ' : ''}${wt} ${fs}px "${font}", monospace`; x.fillStyle = ensure(col, base, 4.5); x.fillText(p.s, px, mid);
-    if (p.d === 'del' && P.strike) x.fillRect(px, mid - fs * 0.04, p.s.length * cw, Math.max(1, fs * 0.08));
+    if (STRUCK.has(p.d)) x.fillRect(px, mid - fs * 0.04, p.s.length * cw, Math.max(1, fs * 0.08));
   }
   x.fillStyle = P.text; for (const c of ln.cursors) { const ch = Math.min(lh * 0.66, fs * 1.15); x.fillRect(X0 + c * cw - fs * 0.05, mid - ch / 2, Math.max(1.5, fs * 0.12), ch); }
 }
@@ -234,5 +262,5 @@ function panelGeom(m, X, Y, o) {
   return {codeX, markX: mkX, top: Y + padY, boxes: m.boxes.filter(b => !b.below).map(b => ({src: b.src, x: codeX + b.col * cw + 1.25 * cw, top: Y + padY + b.row * lh, n: b.n, w: (b.w + 2.5) * cw}))};
 }
 
-window.CodeRestyler = {parse, serialize, plain, spliceSegs, splitSegs, joinSegs, palette, model, monoRatio, drawPanel, panelGeom, forgetRatios: () => { for (const f in ratios) delete ratios[f]; }};
+window.CodeRestyler = {parse, serialize, plain, spliceSegs, splitSegs, joinSegs, formatIn, setFormat, REMOVED, palette, model, monoRatio, drawPanel, panelGeom, forgetRatios: () => { for (const f in ratios) delete ratios[f]; }};
 })();

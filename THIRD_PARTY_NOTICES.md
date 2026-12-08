@@ -11,6 +11,14 @@ This project includes or loads the following third-party components. Each is use
 - **Copyright:** Microsoft Corporation
 - **License:** Creative Commons Attribution 4.0 International (CC BY 4.0), <https://creativecommons.org/licenses/by/4.0/>
 
+### DejaVu Sans Mono
+
+- **Used for:** the "HELLO CODE" label on the Newsletter
+- **Files:** `assets/fonts/DejaVuSansMono.woff`, the Book weight (version 2.37), trimmed to Latin characters
+- **Source:** <https://dejavu-fonts.github.io/>
+- **Copyright:** 2003 Bitstream, Inc. (Bitstream Vera). DejaVu changes are in the public domain.
+- **License:** Bitstream Vera Fonts License. The full text is in [`licenses/Bitstream-Vera.txt`](licenses/Bitstream-Vera.txt).
+
 ### Fluent UI System Icons
 
 - **File:** `system/icons.js` (the interface icons, copied from the SVG files)

@@ -78,9 +78,9 @@
           "light",
           "dark"
         ],
-        "hint": "Images: Product UI, side-by-side comparisons, code snippets, etc."
+        "hint": "Wide images"
       },
-      "description": "Product UI and side-by-side comparisons"
+      "description": "Wide images, or two side by side"
     },
     {
       "id": "square",
@@ -113,9 +113,9 @@
           "light",
           "dark"
         ],
-        "hint": "Images: Diagrams, charts, graphs, etc."
+        "hint": "Square, tall or slightly wide images"
       },
-      "description": "Diagrams, charts and graphs in square or portrait format"
+      "description": "Square, tall or slightly wide images"
     }
   ]
 }

@@ -1,0 +1,125 @@
+{
+  "id": "newsletter",
+  "name": "Newsletter",
+  "kind": "cover",
+  "description": "Newsletter cover: an eyebrow and two lines of text at the bottom left, over the ASCII Sparkle background",
+  "canvas": {
+    "width": 1920,
+    "height": 1080
+  },
+  "export": {
+    "type": "png",
+    "filenamePrefix": "vscode-newsletter"
+  },
+  "gif": {
+    "width": 1280,
+    "height": 720,
+    "note": "Download GIF: one loop of the background (background.loop frames at 12 a second, looping forever), scaled to this size. 1280 x 720 with 36 frames fits LinkedIn (up to 250 frames and 5 MB, and under 36,152,320 pixels even counted across all frames) and X (up to 1280 x 1080, 350 frames, 5 MB on mobile and 15 MB on the web). A longer loop or a bigger size makes a bigger file."
+  },
+  "headline": {
+    "from": "blog",
+    "left": 117,
+    "bottom": 115.5,
+    "note": "The title uses the blog headline's type (formats/blog.json): the same font, size, line height, tracking and color, so it stays part of one type system; change them there and both formats follow. Its margins are the newsletter design's own, which suit two short lines at the bottom: left is where the letters start (117 px from the left edge) and bottom is where the last line's baseline sits (115.5 px above the bottom edge)."
+  },
+  "text": [
+    "VS Code",
+    "Newsletter"
+  ],
+  "wordmark": {
+    "size": 42,
+    "tracking": 0,
+    "position": "top-right",
+    "show": false,
+    "note": "Not shown: the first line of text already says VS Code."
+  },
+  "background": {
+    "kind": "sparkle",
+    "note": "The ASCII Sparkle sketch (github.com/hellodragonb8-pixel/ascii-sparkle), drawn as one still frame by system/sparkle.js and matched to the newsletter design: 24 px cells on its 1280 x 720 card (36 here), glyphs at 60% of the cell (spacing 0.4), the brightest glyphs kept in the ink color (highlight false), no floating stars off the grid (stars false), the logo at 0.585 of the height with its centre 54% across and 37% down, the grid shifted to line up with the design, a slightly lighter base and the card's scrim. themeColors sets the sketch's blue accent to its ink color in both themes, so the artwork has no blue. The other settings mean the same as the sketch's panel. Shuffle picks a new seed. loop is how many frames the animation runs before it repeats, at the sketch's 12 a second (36: a 3-second loop). The label and title share one color: the light theme sets it, and the dark theme uses the blog headline's color from values.json.",
+    "themes": [
+      {
+        "id": "dark",
+        "name": "Dark",
+        "swatch": "#1A1919"
+      },
+      {
+        "id": "light",
+        "name": "Light",
+        "swatch": "#F1F4F7",
+        "text": "#141313"
+      }
+    ],
+    "cell": 36,
+    "spacing": 0.4,
+    "sparkle": 1.0,
+    "accent": 0.5,
+    "gray": 0.5,
+    "shadow": 0.15,
+    "grid": 1.0,
+    "loop": 36,
+    "seed": 3,
+    "highlight": false,
+    "stars": false,
+    "logoScale": 0.585,
+    "logoX": 0.54,
+    "logoY": 0.37,
+    "gridX": 8,
+    "gridY": -16,
+    "themeColors": {
+      "dark": {
+        "bg": "#1A1919",
+        "accent": "#d5e3ed"
+      },
+      "light": {
+        "accent": "#4d6070"
+      }
+    },
+    "scrim": [
+      [
+        0,
+        0.25
+      ],
+      [
+        0.12,
+        0.19
+      ],
+      [
+        0.34,
+        0.12
+      ],
+      [
+        0.54,
+        0.11
+      ],
+      [
+        0.78,
+        0.16
+      ],
+      [
+        0.9,
+        0.27
+      ],
+      [
+        1,
+        0.4
+      ]
+    ]
+  },
+  "eyebrow": {
+    "text": "HELLO CODE!",
+    "font": {
+      "name": "DejaVu Sans Mono",
+      "file": "assets/fonts/DejaVuSansMono.woff",
+      "weight": 400
+    },
+    "size": 28,
+    "tracking": 3,
+    "tag": {
+      "padX": 15,
+      "padY": 13.5,
+      "stroke": 1.5,
+      "radius": 3
+    },
+    "note": "The label: DejaVu Sans Mono (Book), the mono font used across the team's other assets, at 28 px with 3 px letter spacing, in the same color as the title. It sits in an outlined tag, the style of the team's other asset tags (such as NEW RELEASE), at the top left on the title's margins: its left edge where the title's letters start, and its top edge as far from the top as the title's last baseline is from the bottom. tag: padX and padY are the space from the outline's outer edge to the letters (the capitals, top and bottom), stroke is the outline's width (drawn inside the box) and radius its corner, all scaled from the NEW RELEASE tag to this text size."
+  }
+}
