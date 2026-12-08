@@ -547,7 +547,8 @@ body{overflow:auto}
 <script>
 {
 const $ = s => document.querySelector(s);
-const SAMPLE_TEXT = 'Write your own headline to export';
+const SAMPLE_LINES = ['Write your own', 'headline to export'];
+const SAMPLE_TEXT = SAMPLE_LINES.join(' ');
 const OLD_SAMPLES = ['Technical report on the unified GitHub Copilot inline suggestions model', 'Your headline goes here', 'Your title goes here'];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* theme: Dark unless someone picks Light, or the system's setting, in Settings */
@@ -817,7 +818,7 @@ function headlineTop(L, n){
   if (L.headline.verticalAlign === 'center') return Math.round((F.canvas.height - (capH + (n - 1) * F.headline.lineHeight)) / 2) + (L.headline.offsetY || 0);
   return L.headline.top;
 }
-function draw(ctx){
+function draw(ctx, placeholderHeadline = false){
   const W = F.canvas.width, H = F.canvas.height, L = layout();
   ctx.clearRect(0, 0, W, H);
   ctx.drawImage(getBase(), 0, 0);
@@ -835,12 +836,15 @@ function draw(ctx){
       else paint(q.img, q.x, q.y, q.w, q.h, q.clip);
     }
   }
-  const lines = S.res.lines;
+  const lines = placeholderHeadline ? SAMPLE_LINES : S.res.lines.map(ln => ln.text);
   if (lines.length) {
     setFont(ctx, 'headline', F.headline.size, F.headline.tracking);
     ctx.fillStyle = V.headline.color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     const top = headlineTop(L, lines.length);
-    lines.forEach((ln, i) => ctx.fillText(ln.text, L.headline.x + ctx.measureText(ln.text).actualBoundingBoxLeft, top + capH + i * F.headline.lineHeight));
+    ctx.save();
+    if (placeholderHeadline) ctx.globalAlpha *= 0.8;
+    lines.forEach((text, i) => ctx.fillText(text, L.headline.x + ctx.measureText(text).actualBoundingBoxLeft, top + capH + i * F.headline.lineHeight));
+    ctx.restore();
   }
   setFont(ctx, 'wordmark', F.wordmark.size, F.wordmark.tracking);
   ctx.fillStyle = V.wordmark.color; ctx.textAlign = 'right';
@@ -1997,19 +2001,11 @@ async function shareImage(){
 $('#share').addEventListener('click', () => { hideTip(); shareImage(); });
 
 /* ---------- Preview: the image in a link post, light or dark feed, before posting ---------- */
-/* the image as exported, except that what isn't there yet shows as a placeholder: two headline lines,
-   and the empty image container */
+/* the image as exported, with placeholder text for a missing headline and a container for a missing image */
 function previewCanvas(){
   const c = document.createElement('canvas'); c.width = out.width; c.height = out.height;
-  const x = c.getContext('2d'), L = layout(), noText = S.text === SAMPLE_TEXT || !tidy(S.text), keep = S.res;
-  if (noText) S.res = Object.assign({}, S.res, { lines: [] });
-  try { draw(x); } finally { S.res = keep; }
-  if (noText) {
-    const top = headlineTop(L, 2), max = headlineMax(L);
-    x.fillStyle = V.headline.color; x.globalAlpha = 0.35;
-    [0.82, 0.56].forEach((w, i) => { x.beginPath(); x.roundRect(L.headline.x, top + i * F.headline.lineHeight, max * w, capH, capH / 5); x.fill(); });
-    x.globalAlpha = 1;
-  }
+  const x = c.getContext('2d'), L = layout();
+  draw(x, S.text === SAMPLE_TEXT || !tidy(S.text));
   if (!S.image) {
     const A = L.image.area, r = F.imageContainer.radius;
     x.fillStyle = V.imageContainer.color; x.beginPath(); x.roundRect(A.x, A.y, A.width, L.image.bleedBottom ? A.height + r * 2 : A.height, r); x.fill();
@@ -2021,8 +2017,10 @@ function pvThemeUI(){ $('#pvpost').classList.toggle('dark', pvTheme === 'dark');
 for (const b of $('#pvtheme').children) b.onclick = () => { pvTheme = b.dataset.v; store.set('ui:pvtheme', pvTheme); pvThemeUI(); };
 $('#pvtheme').addEventListener('keydown', e => { if (['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); pvTheme = pvTheme === 'light' ? 'dark' : 'light'; store.set('ui:pvtheme', pvTheme); pvThemeUI(); $(`#pvtheme [data-v="${pvTheme}"]`).focus(); } });
 $('#preview').addEventListener('click', async () => {
-  hideTip(); $('#pvimg').src = previewCanvas().toDataURL('image/png');
+  hideTip();
   const P = V.preview || {}, head = tidy(S.text), real = head && S.text !== SAMPLE_TEXT, logo = $('#pvlogo');
+  $('#pvimg').alt = real ? '' : SAMPLE_TEXT;
+  $('#pvimg').src = previewCanvas().toDataURL('image/png');
   $('#pvname').textContent = P.name || V.brand; $('#pvdomain').textContent = P.domain || '';
   const fl = Number(P.followers) || 0; $('#pvfollowers').textContent = fl ? `${fl.toLocaleString('en-US')} followers` : ''; $('#pvfollowers').hidden = !fl;
   if (P.logo && logo.getAttribute('src') !== P.logo) { $('#pvlogobox').classList.remove('none'); logo.onerror = () => $('#pvlogobox').classList.add('none'); logo.src = P.logo; }
