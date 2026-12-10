@@ -12,3 +12,6 @@ desktop.ini
 node_modules/
 *.log
 vscode-blog-*.png
+
+# Test runner output
+tests/results/

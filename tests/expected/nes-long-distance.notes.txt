@@ -1,0 +1,1 @@
+Correct answer redrawn got it right, but current redraw has some mistakes. It sees a lightbult icon as the number 0 on line 29. 

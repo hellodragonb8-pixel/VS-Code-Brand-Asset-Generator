@@ -1,0 +1,19 @@
+@start 7
+@lang typescript
+function multiply(a: number, b: number = 1): number {
+    return a * b;
+}
+
+// Arrow Function
+[->|][-conts-] add = (a: number, b: number): number => a + b;[|]
+@@suggest
+[+const+]
+@@end
+
+// Function with Rest Parameters
+function sum(...numbers: number[]): number {
+    return numbers.reduce((acc, curr) => acc + curr, 0);
+}
+
+// Function with Union Types
+function format(input: string | number): string {

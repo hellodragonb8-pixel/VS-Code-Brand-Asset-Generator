@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Code redraw tests</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+  :root { color-scheme: dark; --bg:#141416; --card:#1c1c1f; --line:#2e2e33; --text:#e4e4e0; --dim:#9a9aa0; --good:#3fb950; --mid:#d29922; --bad:#f85149; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; gap: 16px; align-items: center; padding: 12px 24px; background: #101012; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0 12px 0 0; font-weight: 600; }
+  button { font: inherit; color: var(--text); background: #2b2b30; border: 1px solid #3a3a40; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  button:hover { background: #34343a; }
+  label { color: var(--dim); display: flex; gap: 6px; align-items: center; }
+  #status { color: var(--dim); margin-left: auto; }
+  #summary { padding: 16px 24px 0; }
+  #summary table { border-collapse: collapse; }
+  #summary td, #summary th { padding: 3px 14px 3px 0; text-align: left; font-variant-numeric: tabular-nums; }
+  #summary th { color: var(--dim); font-weight: 400; }
+  main { padding: 16px 24px 64px; display: grid; gap: 24px; }
+  .case { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .case h2 { margin: 0; font-size: 15px; font-weight: 600; display: flex; gap: 12px; align-items: baseline; }
+  .case .shows { color: var(--dim); margin: 2px 0 12px; }
+  .score { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .good { color: var(--good); } .mid { color: var(--mid); } .bad { color: var(--bad); }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .cols > div { min-width: 0; }
+  .cap { color: var(--dim); font-size: 12px; margin: 0 0 4px; text-transform: uppercase; letter-spacing: .04em; }
+  canvas { max-width: 100%; height: auto; display: block; border-radius: 6px; }
+  pre { margin: 0; padding: 10px 12px; background: #0d0d0e; border: 1px solid var(--line); border-radius: 6px; font: 12px/1.5 "JetBrains Mono", monospace; overflow: auto; max-height: 420px; white-space: pre; }
+  .cols + .cols { margin-top: 16px; }
+  pre, textarea { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; }
+  textarea { width: 100%; min-height: 220px; resize: vertical; padding: 10px 12px; background: #0d0d0e; color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: 12px/1.5 "JetBrains Mono", monospace; white-space: pre; tab-size: 4; }
+  textarea.notes { font: 13px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; white-space: pre-wrap; }
+  textarea:focus { outline: 2px solid #3a6df0; outline-offset: -1px; }
+  .savebar { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
+  .said { color: var(--dim); }
+  .help { margin: 16px 24px 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--dim); max-width: 980px; }
+  .help code { font: 12px "JetBrains Mono", monospace; color: var(--text); background: #0d0d0e; padding: 1px 4px; border-radius: 4px; }
+  .help p { margin: 4px 0; }
+  .diff .del { background: rgba(248, 81, 73, .18); color: #ffb3ad; }
+  .diff .add { background: rgba(63, 185, 80, .18); color: #aff5b4; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--dim); font-size: 12px; margin-top: 6px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .err { color: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Code redraw tests</h1>
+  <button id="run">Run all</button>
+  <label><input type="checkbox" id="overlay" checked> Show what the reader found</label>
+  <span id="status">Loading…</span>
+</header>
+<div class="help">
+  <p><b style="color:var(--text)">Checking the correct answers.</b> For each screenshot, compare it with “Correct answer, redrawn” beside it. If anything differs, fix it in the answer box below (the redraw updates as you type), add notes if you like, and press Save.</p>
+  <p>Marks in the answer: <code>[-old-]</code> removed text · <code>[+new+]</code> added text · <code>[~text~]</code> ghost text · <code>[|]</code> cursor · <code>[->|]</code> Tab arrow · <code>[--]</code> / <code>[++]</code> at the start of a line: whole line removed / added · <code>@@suggest</code> … <code>@@end</code>: suggestion box for the line above · <code>@start 7</code>: first line number.</p>
+</div>
+<div id="summary"></div>
+<main id="cases"></main>
+
+<script src="../system/code.js"></script>
+<script src="../system/ocr.js"></script>
+<script>
+/*
+  Test page for the code redraw. Every screenshot in screenshots.json is read by system/ocr.js and
+  drawn by system/code.js, the same way the generator does. When tests/expected/<name>.txt exists
+  (the correct markup, the same format the tool keeps), the result is scored against it.
+
+  ?only=<file> runs one screenshot. Scores:
+    text   how much of the code's text is right (letters, spaces, lines), ignoring highlights
+    marks  the same with the highlights too ([-removed-], [+added+], [~ghost~], cursor, Tab arrow, suggestion boxes)
+*/
+const CR = window.CodeRestyler, OCR = window.CodeOCR;
+const $ = s => document.querySelector(s);
+const OVERLAY = {
+  replacement: '#ff7b72', suggest: '#3fb950', diff: '#56d4dd', inline: '#d2a8ff', outline: '#8b949e', swatch: '#e3b341', popup: '#f778ba', frame: '#6e7681',
+  badge: '#58a6ff', strike: '#f85149', bar: '#f2cc60', row: 'rgba(255,255,255,0.22)', panel: '#ffa657'
+};
+const LEGEND = [['replacement', 'replacement box'], ['suggest', 'suggestion box'], ['diff', 'diff box (wiped, read as code)'], ['inline', 'inline box (wiped, read as code)'], ['outline', 'bracket outline'], ['popup', 'menu (wiped, not read)'], ['frame', 'replacement frame (wiped)'], ['badge', 'badge / Tab arrow / change bar'], ['strike', 'crossed out'], ['bar', 'cursor'], ['panel', 'code panel']];
+const results = window.__results = [];
+
+/* ---------- drawing the redraw, as the generator does (values.json "code" defaults) ---------- */
+function palette() {
+  return CR.palette({ s: '#12A594', r: '#A0A0A8', strike: true, addText: true, names: true }, { win: '#0D0D0E', border: null });
+}
+function redraw(doc) {
+  const P = palette(), m = CR.model(doc, P, 'beside'), font = 'JetBrains Mono', r = CR.monoRatio(font);
+  const fs = 16, LH = 2, digits = m.digits, anyMark = m.vis.some(v => v.mark);
+  const o = { P, font, lineNums: true, dim: false, fs, lh: fs * LH, cw: fs * r, padY: fs * 1.85, digits, anyMark };
+  const w = Math.ceil(fs * (1.2 + digits * r + 2.45 + m.cols * r + 1.6) + 2 * fs), h = Math.ceil(m.rows * o.lh + 2 * o.padY), k = 2;
+  const c = document.createElement('canvas'); c.width = w * k; c.height = h * k; c.style.width = w + 'px';
+  const x = c.getContext('2d'); x.scale(k, k);
+  CR.drawPanel(x, m, 0, 0, w, h, o);
+  return c;
+}
+/* the screenshot, with what the reader found on top */
+function overlay(img, dbg, show) {
+  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+  if (!show || !dbg) return c;
+  const s = 1 / (dbg.scale || 1), lw = Math.max(2, Math.round(c.width / 700));
+  const box = (b, col, dash, label) => {
+    x.save(); x.strokeStyle = col; x.lineWidth = lw; if (dash) x.setLineDash([lw * 3, lw * 2]);
+    x.strokeRect(b.x1 * s, b.y1 * s, (b.x2 - b.x1) * s, (b.y2 - b.y1) * s);
+    if (label) { x.font = `600 ${Math.max(11, lw * 6)}px system-ui`; x.fillStyle = col; x.fillText(label, b.x1 * s, b.y1 * s - lw * 2); }
+    x.restore();
+  };
+  if (dbg.panel) box({ x1: dbg.panel.x1, y1: 2, x2: dbg.panel.x2, y2: c.height / s - 2 }, OVERLAY.panel, true, 'code panel');
+  for (const r of dbg.rows) {   /* where each row was read, and its line number */
+    const y = r.yc * s; x.save(); x.strokeStyle = OVERLAY.row; x.lineWidth = 1; x.setLineDash([4, 4]);
+    x.beginPath(); x.moveTo(0, y); x.lineTo(c.width, y); x.stroke(); x.restore();
+  }
+  if (dbg.x0 != null) { x.save(); x.strokeStyle = 'rgba(255,166,87,0.5)'; x.lineWidth = 1; x.beginPath(); x.moveTo(dbg.x0 * s, 0); x.lineTo(dbg.x0 * s, c.height); x.stroke(); x.restore(); }
+  for (const b of dbg.boxes) box(b, OVERLAY[b.kind] || '#fff', false, b.kind);
+  for (const b of dbg.badges) box(b, OVERLAY.badge, false, b.tab ? 'Tab' : 'badge');
+  for (const b of dbg.strikes) box(b, OVERLAY.strike, false);
+  for (const b of dbg.bars) box(b, OVERLAY.bar, false);
+  return c;
+}
+
+/* ---------- scoring ---------- */
+function lev(a, b) {
+  if (a === b) return 0; if (!a.length) return b.length; if (!b.length) return a.length;
+  let prev = new Uint32Array(b.length + 1), cur = new Uint32Array(b.length + 1);
+  for (let j = 0; j <= b.length; j++) prev[j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    cur[0] = i; const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca === b.charCodeAt(j - 1) ? 0 : 1));
+    [prev, cur] = [cur, prev];
+  }
+  return prev[b.length];
+}
+const similar = (a, b) => 1 - lev(a, b) / Math.max(1, a.length, b.length);
+/* the code as plain text (one line per editor line, suggestion boxes after their line) */
+function plainOf(doc) {
+  const out = [];
+  for (const r of doc.rows) { out.push(CR.plain(r.segs)); if (r.box) for (const b of r.box) out.push('  > ' + CR.plain(b)); }
+  return out.join('\n').replace(/[ \t]+$/gm, '');
+}
+const bodyOf = markup => markup.replace(/\r/g, '').split('\n').filter(l => !/^@(start|lang)\b/.test(l)).join('\n').replace(/[ \t]+$/gm, '').trim();
+function score(doc, expected) {
+  const want = CR.parse(expected), got = { start: doc.start, lang: doc.lang, rows: doc.rows };
+  return {
+    text: similar(plainOf(got), plainOf(want)),
+    marks: similar(bodyOf(CR.serialize(got)), bodyOf(CR.serialize(want))),
+    start: got.start === want.start
+  };
+}
+/* line diff (longest common subsequence) */
+function diffLines(a, b) {
+  const A = a.split('\n'), B = b.split('\n'), n = A.length, m = B.length, L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = []; let i = 0, j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && A[i] === B[j]) { out.push([' ', A[i]]); i++; j++; }
+    else if (j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])) { out.push(['+', B[j]]); j++; }
+    else { out.push(['-', A[i]]); i++; }
+  }
+  return out;
+}
+const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const pct = v => `<span class="${v >= 0.97 ? 'good' : v >= 0.85 ? 'mid' : 'bad'}">${(v * 100).toFixed(1)}%</span>`;
+
+/* ---------- running ---------- */
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('could not load ' + src)); i.src = src; });
+async function runOne(t, el) {
+  const name = t.file.replace(/\.[^.]+$/, '');
+  el.querySelector('.body').innerHTML = '<p class="shows">Reading…</p>';
+  const img = await loadImg('screenshots/' + t.file);
+  const t0 = performance.now();
+  let doc, err = null;
+  try { doc = await OCR.read(img, img.naturalWidth, img.naturalHeight, m => { if (m && m.status === 'recognizing text') $('#status').textContent = `${t.file}: ${Math.round((m.progress || 0) * 100)}%`; }); }
+  catch (e) { err = e && e.code ? e.code : String(e); }
+  const ms = Math.round(performance.now() - t0), dbg = OCR.debug();
+  const markup = doc ? CR.serialize(doc) : '';
+  let expected = null;
+  try { const r = await fetch('expected/' + name + '.txt', { cache: 'no-store' }); if (r.ok) expected = await r.text(); } catch (e) { /* none yet */ }
+  let notes = '';
+  try { const r = await fetch('expected/' + name + '.notes.txt', { cache: 'no-store' }); if (r.ok) notes = await r.text(); } catch (e) { /* none yet */ }
+  const res = { file: t.file, name, ms, err, markup, plain: doc ? plainOf(doc) : '', score: null, debug: dbg };
+  results.push(res);
+  /* the card */
+  const body = el.querySelector('.body'); body.innerHTML = '';
+  const cell = (cap, ...kids) => { const d = document.createElement('div'); d.innerHTML = `<p class="cap">${cap}</p>`; d.append(...kids); return d; };
+  const row = (...kids) => { const d = document.createElement('div'); d.className = 'cols'; d.append(...kids); return d; };
+  const ov = overlay(img, dbg, $('#overlay').checked); ov.dataset.role = 'overlay';
+  const lg = document.createElement('div'); lg.className = 'legend'; lg.innerHTML = LEGEND.map(([k, l]) => `<span><i style="background:${OVERLAY[k]}"></i>${l}</span>`).join('');
+  const shot = cell('Screenshot', ov, lg), want = cell('Correct answer, redrawn');
+  const got = cell('Current redraw'); if (doc) { const rc = redraw(doc); rc.dataset.role = 'redraw'; got.append(rc); } else got.insertAdjacentHTML('beforeend', `<p class="err">${esc(err)}</p>`);
+  const diff = cell('Difference (− current redraw, + correct answer)'); const pre = document.createElement('pre'); pre.className = 'diff'; diff.append(pre);
+  /* the correct answer: editable, saved to tests/expected/ */
+  const ta = document.createElement('textarea'); ta.className = 'answer'; ta.spellcheck = false; ta.value = expected || markup;
+  const nt = document.createElement('textarea'); nt.className = 'notes'; nt.placeholder = 'Anything else that is wrong or missing in this redraw…'; nt.value = notes;
+  const save = document.createElement('button'); save.textContent = 'Save'; const said = document.createElement('span'); said.className = 'said';
+  const edit = row(cell(expected ? 'Correct answer (edit if anything is wrong)' : 'No correct answer yet: this is what was read. Correct it and save.', ta), cell('Notes', nt));
+  const bar = document.createElement('div'); bar.className = 'savebar'; bar.append(save, said);
+  body.append(row(shot, want), row(got, diff), edit, bar);
+  const refresh = () => {
+    const text = ta.value; let parsed = null;
+    try { parsed = CR.parse(text); } catch (e) { /* shown below */ }
+    want.querySelector('canvas, .err') && want.querySelector('canvas, .err').remove();
+    if (parsed && parsed.rows.length) want.append(redraw(parsed)); else want.insertAdjacentHTML('beforeend', '<p class="err">Nothing to draw</p>');
+    const has = expected != null || ta.dataset.saved;
+    res.score = doc && has ? score(doc, text) : null;
+    el.querySelector('.score').innerHTML = err ? `<span class="err">failed: ${esc(err)}</span>` : res.score ? `text ${pct(res.score.text)} · marks ${pct(res.score.marks)}${res.score.start ? '' : ' · <span class="bad">wrong first line number</span>'} · ${ms} ms` : `<span style="color:var(--dim)">no correct answer yet · ${ms} ms</span>`;
+    pre.innerHTML = diffLines(bodyOf(markup), bodyOf(text)).map(([k, l]) => k === ' ' ? esc('  ' + l) : `<span class="${k === '-' ? 'del' : 'add'}">${esc(k + ' ' + l)}</span>`).join('\n');
+    summary();
+  };
+  let timer = 0;
+  ta.oninput = () => { clearTimeout(timer); timer = setTimeout(refresh, 250); said.textContent = 'Not saved'; };
+  nt.oninput = () => { said.textContent = 'Not saved'; };
+  save.onclick = async () => {
+    const put = (f, v) => fetch('expected/' + f, { method: 'PUT', body: v.replace(/\r/g, '') }).then(r => { if (!r.ok) throw new Error(r.status); });
+    try { await put(name + '.txt', ta.value); if (nt.value.trim() || notes) await put(name + '.notes.txt', nt.value); ta.dataset.saved = '1'; notes = nt.value; said.textContent = 'Saved'; refresh(); }
+    catch (e) { said.textContent = 'Could not save (' + e.message + '): is the test server running?'; }
+  };
+  refresh();
+  el._redraw = () => { const n = overlay(img, dbg, $('#overlay').checked); n.dataset.role = 'overlay'; shot.replaceChild(n, shot.querySelector('canvas')); };
+}
+function summary() {
+  const rows = results.map(r => `<tr><td>${esc(r.file)}</td><td>${r.err ? '<span class="err">failed</span>' : r.score ? pct(r.score.text) : '–'}</td><td>${r.score ? pct(r.score.marks) : '–'}</td><td>${r.ms} ms</td></tr>`).join('');
+  const scored = results.filter(r => r.score), avg = k => scored.reduce((a, r) => a + r.score[k], 0) / scored.length;
+  $('#summary').innerHTML = `<table><tr><th>Screenshot</th><th>Text</th><th>Marks</th><th>Time</th></tr>${rows}${scored.length ? `<tr><th>Average (${scored.length} scored)</th><td>${pct(avg('text'))}</td><td>${pct(avg('marks'))}</td><td></td></tr>` : ''}</table>`;
+}
+async function runAll() {
+  $('#run').disabled = true; results.length = 0; window.__done = false;
+  const only = new URLSearchParams(location.search).get('only');
+  const list = (await (await fetch('screenshots.json', { cache: 'no-store' })).json()).filter(t => !only || t.file === only || t.file.startsWith(only));
+  const main = $('#cases'); main.innerHTML = '';
+  const els = list.map(t => {
+    const el = document.createElement('section'); el.className = 'case'; el.id = t.file;
+    el.innerHTML = `<h2>${esc(t.file)} <span class="score"></span></h2><p class="shows">${esc(t.shows)}</p><div class="body"></div>`;
+    main.append(el); return el;
+  });
+  for (let i = 0; i < list.length; i++) { $('#status').textContent = `Reading ${i + 1} of ${list.length}…`; await runOne(list[i], els[i]); summary(); }
+  $('#status').textContent = `Done: ${list.length} screenshot${list.length === 1 ? '' : 's'}`;
+  $('#run').disabled = false; window.__done = true;
+}
+$('#run').onclick = runAll;
+$('#overlay').onchange = () => document.querySelectorAll('.case').forEach(el => el._redraw && el._redraw());
+(async () => {
+  await Promise.all(['400 16px "JetBrains Mono"', '600 16px "JetBrains Mono"', 'italic 400 16px "JetBrains Mono"'].map(f => document.fonts.load(f)));
+  CR.forgetRatios();
+  runAll();
+})();
+</script>
+</body>
+</html>

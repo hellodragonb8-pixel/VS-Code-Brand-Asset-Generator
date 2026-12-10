@@ -1,0 +1,13 @@
+[
+  { "file": "nes-de-morgan.png", "source": "blogs/2025/02/12 (cropped)", "shows": "Next edit: one-word replacement box (|| becomes &&) under the line, Tab arrow in the gutter, cursor" },
+  { "file": "nes-typo.png", "source": "blogs/2025/02/12 (cropped)", "shows": "Next edit: one-word replacement box (conts becomes const), squiggles, Tab arrow, cursor" },
+  { "file": "nes-fib.png", "source": "blogs/2025/02/12 (cropped)", "shows": "Next edit: whole line replaced, the new version in a box under the line, removed and added text highlighted" },
+  { "file": "nes-point.png", "source": "blogs/2025/02/12 (cropped)", "shows": "Next edit: a comma added to one line and a new line added under it, blue Tab arrow" },
+  { "file": "nes-json-lines.png", "source": "blogs/2025/02/12 (cropped)", "shows": "Next edit: four added lines in a box between lines 20 and 21" },
+  { "file": "nes-long-distance.png", "source": "blogs/2026/02/26 (cropped)", "shows": "Next edit far away: a floating box with the new code for line 50, Tab to jump" },
+  { "file": "quality_improvement_after.png", "source": "blogs/2026/09/16", "shows": "Next edit: several new lines in a green box beside line 10, Tab arrow on the line number" },
+  { "file": "quality_improvement_before.png", "source": "blogs/2026/09/16", "shows": "No suggestion box: ghost text on line 10 (faded italic), small text" },
+  { "file": "nes-gutter-menu.png", "source": "blogs/2025/02/12 (cropped)", "shows": "Hard: one-word replacement ('Hello' becomes Goodbye) with the gutter menu covering part of the code" },
+  { "file": "nes-gutter-menu-java.png", "source": "blogs/2025/02/12", "shows": "Hard: one-word replacement (scanner becomes scan), gutter menu and a red annotation box over the code" },
+  { "file": "editor-ghost-text.webp", "source": "blogs/2023/03/30", "shows": "Hard: light theme, two editors overlapping, ghost text on line 11" }
+]

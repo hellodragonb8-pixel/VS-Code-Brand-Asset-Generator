@@ -1,0 +1,17 @@
+@start 13
+@lang typescript
+// Fibonacci function
+function fib(n: number): number {
+[->|]    return n > 1 ? [-n :-] fib(n - 1) + fib(n - 2);[|]
+@@suggest
+return n > 1 ? fib(n - 1) + fib(n - 2)[+ : n+];
+@@end
+}
+
+// Arrow Function
+const add = (a: number, b: number): number => a + b;
+
+// Function with Rest Parameters
+function sum(...numbers: number[]): number {
+    return numbers.reduce((acc, curr) => acc + curr, 0);
+}
