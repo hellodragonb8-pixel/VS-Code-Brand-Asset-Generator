@@ -664,37 +664,50 @@ function words(tsv) {
 function underscoreRuns(P, x0, x1, base, fh, cw) {
   if (!P || !P.gray || x1 - x0 < cw * 0.5) return [];
   const a = Math.max(0, Math.floor(x0)), b = Math.min(P.W, Math.ceil(x1));
+  /* the baseline as drawn: where most letters stop (a box that took in a dropped underscore
+     reaches lower than the letters do). Only ever moves it up. */
+  {
+    const ya = Math.max(0, Math.round(base - fh * 0.9)), yz = Math.min(P.H - 1, Math.round(base + 2)), cnt = [];
+    for (let y = ya; y <= yz; y++) { let n = 0; for (let x = a; x < b; x++) if (P.gray[y * P.W + x] < 128) n++; cnt.push(n); }
+    const top = Math.max(...cnt);
+    if (top >= cw * 0.5) { let k = cnt.length - 1; while (k > 0 && cnt[k] < top * 0.35) k--; const y = ya + k; if (y < base && y >= base - fh * 0.5) base = y; }
+  }
   const y0 = Math.max(0, Math.round(base + Math.max(2, fh * 0.06))), y1 = Math.min(P.H - 1, Math.round(base + fh * 0.45));
   /* ink is measured against the row's own background, so highlighted lines work too */
   const hist = new Uint32Array(32);
   for (let y = y0; y <= y1; y += 2) for (let x = a; x < b; x += 2) hist[P.gray[y * P.W + x] >> 3]++;
   let mode = 31; for (let i = 0; i < 32; i++) if (hist[i] > hist[mode]) mode = i;
   const cut = Math.min(140, mode * 8 + 4 - 70), ink = (x, y) => P.gray[y * P.W + x] < cut;
-  /* the stroke is read on the one row under the text with the longest flat runs */
-  let best = null, bestLen = 0;
-  for (let y = y0; y <= y1; y++) {
-    const segs = []; let run = 0, len = 0;
-    for (let x = a; x <= b; x++) {
-      if (x < b && ink(x, y)) { run++; continue; }
-      if (run >= cw * 0.7) { segs.push({ x: x - run, e: x }); len += run; }
-      run = 0;
-    }
-    if (len > bestLen) { bestLen = len; best = segs; best.y = y; }
-  }
-  if (!best) return [];
-  /* underscores side by side can leave a hairline gap: join them */
-  const runs = [];
-  for (const g of best) { const last = runs[runs.length - 1]; if (last && g.x - last.e < cw * 0.4) last.e = g.e; else runs.push({ x: g.x, e: g.e }); }
-  /* the edge of a highlighted line is a long rule, not an underscore */
-  const rowY = best.y;
-  const long = r => { let l = r.x, e = r.e; while (l > 0 && ink(l - 1, rowY)) l--; while (e < P.W && ink(e, rowY)) e++; return (e - l) - (r.e - r.x) > cw * 1.5; };
-  /* an underscore has nothing drawn above it; the bottom of a g or y does */
+  /* flat strokes on each pixel row under the text (the bottom of a g makes them too, so each is
+     checked on its own) */
   const yt = Math.max(0, Math.round(base - fh * 0.45)), yb = Math.round(base - Math.max(2, fh * 0.1));
-  return runs.filter(r => !long(r)).filter(r => {
+  /* an underscore has nothing drawn above it; the bottom of a g or y does */
+  const clearAbove = r => {
     const l = Math.round(r.x + (r.e - r.x) * 0.2), m = Math.round(r.e - (r.e - r.x) * 0.2); let n = 0, all = 0;
     for (let y = yt; y <= yb; y++) for (let x = l; x < m; x++) { all++; if (ink(x, y)) n++; }
     return !all || n / all < 0.06;
-  }).map(r => ({ x: r.x, n: Math.max(1, Math.floor((r.e - r.x) / cw + 0.35)) }));   /* a bracket can touch the end of the stroke */
+  };
+  /* the edge of a highlighted line is a long rule, not an underscore */
+  const long = (r, y) => { let l = r.x, e = r.e; while (l > 0 && ink(l - 1, y)) l--; while (e < P.W && ink(e, y)) e++; return (e - l) - (r.e - r.x) > cw * 1.5; };
+  const found = [];
+  for (let y = y0; y <= y1; y++) {
+    const segs = []; let run = 0;
+    for (let x = a; x <= b; x++) {
+      if (x < b && ink(x, y)) { run++; continue; }
+      if (run >= cw * 0.7) segs.push({ x: x - run, e: x });
+      run = 0;
+    }
+    /* underscores side by side can leave a hairline gap: join them */
+    const runs = [];
+    for (const g of segs) { const last = runs[runs.length - 1]; if (last && g.x - last.e < cw * 0.4) last.e = g.e; else runs.push({ x: g.x, e: g.e }); }
+    for (const r of runs) if (!long(r, y) && clearAbove(r)) found.push(r);
+  }
+  /* the same stroke on several pixel rows: its longest reading */
+  found.sort((p, q) => (q.e - q.x) - (p.e - p.x));
+  const keep = [];
+  for (const r of found) if (!keep.some(k => r.x < k.e && r.e > k.x)) keep.push(r);
+  keep.sort((p, q) => p.x - q.x);
+  return keep.map(r => ({ x: r.x, n: Math.max(1, Math.floor((r.e - r.x) / cw + 0.35)) }));   /* a bracket can touch the end of the stroke */   /* a bracket can touch the end of the stroke */
 }
 /* blank columns at least most of a character wide inside a word: a space the reader missed */
 function blankGaps(P, x0, x1, y0, y1, cw, shear) {
@@ -825,8 +838,9 @@ function layoutRows(tsv, P, cwHint) {
   /* the baseline of a row: the bottom of words with no descenders; rows without such words
      use the usual distance between the top of a row and its baseline */
   const onBase = w => /[A-Za-z0-9]/.test(w.t) && /^[A-Za-z0-9.:'"!?=+*<>#%&-]+$/.test(w.t) && !/[gjpqy]/.test(w.t);
-  /* (the lower middle value: a box that takes in a dropped underscore reaches lower than the rest) */
-  const lowMid = a => { const b = [...a].sort((p, q) => p - q); return b[(b.length - 1) >> 1]; };
+  /* (the highest bottom: a box that takes in a dropped underscore reaches lower than the rest, and
+     no letter of these ends above the baseline. Not one far above the others, a stray box.) */
+  const lowMid = a => { const b = [...a].sort((p, q) => p - q), mid = b[(b.length - 1) >> 1]; return b[0] >= mid - fh * 0.5 ? b[0] : mid; };
   const drops = [...rows.values()].map(l => { const c = l.filter(onBase); return c.length ? lowMid(c.map(w => w.y + w.h)) - Math.min(...l.map(w => w.y)) : null; }).filter(v => v != null);
   const drop = median(drops) || fh;
   const baseOf = l => { const c = l.filter(onBase); return c.length ? lowMid(c.map(w => w.y + w.h)) : Math.min(...l.map(w => w.y)) + drop; };
@@ -850,11 +864,15 @@ function layoutRows(tsv, P, cwHint) {
        not where any line nearby starts */
     /* two marks read over the same spot: the surer one stays */
     l = l.filter(w => !(w.t.length <= 2 && l.some(v => v !== w && v.t.length <= 2 && v.conf > w.conf && Math.min(v.x + v.w, w.x + w.w) - Math.max(v.x, w.x) > w.w * 0.6)));
+    /* ...and an unsure word drawn inside a mark (a sparkle icon read as "%" and "rah") */
+    l = l.filter(w => !(w.conf < 40 && l.some(v => v !== w && v.t.length <= 2 && v.conf > w.conf && v.x <= w.x + 2 && v.x + v.w >= w.x + w.w - 2)));
+    /* a speck one or two pixels high is not a character */
+    l = l.filter(w => w.h >= Math.max(3, fh * 0.1));
     if (l.length > 1 && l[0].t.length === 1 && l[1].x - (l[0].x + l[0].w) > cw * 1.5 && (l[0].conf < 50 || !aligned(r, l[0].x))) l = l.slice(1);
     /* ...or as two marks, quote-like and &-like (a light bulb), with a wide gap after them */
     if (l.length > 1 && l[0].t.length === 2 && !/[A-Za-z0-9]/.test(l[0].t) && /[‘’'`]/.test(l[0].t) && /[&@%$§©®°*]/.test(l[0].t) && l[1].x - (l[0].x + l[0].w) > cw * 1.5) l = l.slice(1);
     /* an indent guide read as "|": a thin upright line as tall as the whole row, before the code */
-    while (l.length > 1 && /^[|!lI1]$/.test(l[0].t) && l[0].h >= pitch * 0.85) l = l.slice(1);
+    while (l.length > 1 && /^[|!lI1]$/.test(l[0].t) && l[0].h >= pitch * (l[0].w <= cw * 0.15 ? 0.8 : 0.85)) l = l.slice(1);   /* (a hairline a little shorter too) */
     /* an icon alone on a line (the sparkle on an empty line) */
     /* (a letter or a sign such as % alone on a line is not code; a bracket, a quote or a comment
        mark can be) */
@@ -925,7 +943,13 @@ function layoutRows(tsv, P, cwHint) {
       for (let i = 0; i < q.t.length; i++) xs.push(q.x + (i + 0.5) * step);
       s += q.t; endX = q.end; prev = q;
     }
-    const text = fixCode(s.replace(/\s+$/, ''));
+    const raw = s.replace(/\s+$/, ''), text = fixCode(raw);
+    /* (a fix that drops or adds characters: the positions after it move with them) */
+    if (text.length !== raw.length) {
+      let p = 0; while (p < text.length && p < raw.length && text[p] === raw[p]) p++;
+      const d = raw.length - text.length;
+      if (d > 0) xs.splice(p, d); else for (let k = 0; k < -d; k++) xs.splice(p, 0, xs[p] != null ? xs[p] : (xs[p - 1] || x0) + cw);
+    }
     out.push({ text, xs: xs.slice(0, text.length), r });
   }
   for (const o of out) { o.num = nums.has(o.r) ? nums.get(o.r) : undefined; o.yc = mid0 + o.r * pitch; o.ym = ycOf(o.r); }
@@ -1457,16 +1481,42 @@ function fixCode(t) {
     .replace(/((?:color|background|border|fill|stroke|outline|shadow)[\w-]*:\s*)4([0-9a-fA-F]{3}|[0-9a-fA-F]{6})(?=[;\s]|$)/g, '$1#$2').replace(/(\d) x (?=\d)/g, '$1 * ').replace(/([*+\-\/%<>,(])"(?=\d)/g, (m, c, i, str) => ((str.match(/"/g) || []).length % 2 ? c + ' ' : m)).replace(/~(?=\$\{)/g, '`').replace(/\u00B7/g, ' ');
   /* a closing square bracket alone on a line, read as J */
   t = t.replace(/^(\s*)J([,;)]?)$/, '$1]$2');
-  /* a closing backtick read as > or ~ (a template string left open) */
-  if ((t.match(/`/g) || []).length % 2) t = t.replace(/[>~](?=[;,)]?\s*$)/, '`');
+  /* a quote mark that opens ${...} starts a template string: a backtick */
+  t = t.replace(/(^|[\s=(,:+\[{])'(?=\$\{)/g, '$1`');
+  /* a closing backtick read as >, ~ or * (a template string left open) */
+  if ((t.match(/`/g) || []).length % 2) t = t.replace(/[>~*](?=[;,)]?\s*$)/, '`');
+  /* println read with i for l, or the ! as i */
+  t = t.replace(/\bprint[l1I]?[il1]n([!il1|]?)(?=\()/g, (m, bang) => 'println' + (bang ? '!' : ''));
+  /* a class at the start of a line, read with a capital C */
+  t = t.replace(/^(\s*)Class(?= [A-Z]\w*\s*[:({])/, '$1class');
+  /* "n - 1" read as "n --1" (a minus can't be followed by -- and a number) */
+  t = t.replace(/(\w) --(?=\d)/g, '$1 - ');
+  /* a zero read as @ or a letter O inside square brackets ("board[@]") */
+  t = t.replace(/\[[@®©OQ]\]/g, '[0]');
+  /* a stray quote mark before the code (the edge of an arrow or a box), that pairs with nothing */
+  if ((t.match(/'/g) || []).length % 2) t = t.replace(/^(\s*)'(?=[A-Za-z_]\w*[.(\[ ])/, '$1');
+  /* a quote mark read twice before a word (the line's quotes no longer pair up) */
+  if ((t.match(/"/g) || []).length % 2) t = t.replace(/""(?=[A-Za-z_])/, '"');
   return t;
 }
 function guessLang(src) {
-  const py = (src.match(/^\s*(def |class |import |from \S+ import|elif |except|print\()|:\s*$/gm) || []).length;
-  const js = (src.match(/\b(const|let|var|function|export|interface|=>)\b|;\s*$/gm) || []).length;
-  if (!py && !js) return 'plain';
-  if (py >= js) return 'python';
-  return /:\s*(string|number|boolean|void|any|[A-Z]\w*)\b|\binterface\b|\btype\s+\w+\s*=/.test(src) ? 'typescript' : 'javascript';
+  const n = re => (src.match(re) || []).length;
+  const lines = src.split('\n').filter(l => l.trim());
+  /* JSON: nothing but "key": value lines and brackets */
+  const jsonish = lines.filter(l => /^\s*("[^"]*"\s*:\s*.*|[\[\]{}],?|"[^"]*",?)\s*$/.test(l)).length;
+  if (lines.length >= 3 && jsonish >= lines.length * 0.8 && n(/"[^"]*"\s*:/g) >= 2) return 'json';
+  const score = {
+    python: n(/^\s*(def |import |from \S+ import|elif |except|print\(|class \w+(\(.*\))?:\s*$)/gm) + n(/:\s*$/gm) + n(/\bself\.\w/g) * 0.5,
+    rust: n(/\b(fn|impl|let mut|pub fn|match|mut self|&self|&mut)\b/g) * 2 + n(/\w+!\(/g) + n(/\b\w+::\w+/g),
+    java: n(/\b(public|private|protected) (static |final )*(class|void|int|String|boolean)\b/g) * 2 + n(/\bSystem\.out\./g) * 2 + n(/\bString\[\]/g) * 2 + n(/\bnew [A-Z]\w*\(/g) * 0.5,
+    js: n(/\b(const|let|var|function|export|interface|readonly|=>)\b/g) + n(/;\s*$/gm) * 0.5 + n(/\bconsole\.\w+/g) + n(/`/g) * 0.3
+  };
+  /* (Java shares ; and new with JavaScript; Rust shares let) */
+  if (score.java) score.js -= n(/;\s*$/gm) * 0.5;
+  const best = Object.entries(score).sort((a, b) => b[1] - a[1])[0];
+  if (!best || best[1] <= 0) return 'plain';
+  if (best[0] !== 'js') return best[0];
+  return /:\s*(string|number|boolean|void|any|[A-Z]\w*)\b|\binterface\b|\btype\s+\w+\s*=|\b(private|public|readonly)\s+\w+\s*:/.test(src) ? 'typescript' : 'javascript';
 }
 
 /* ---------- the reader ---------- */
