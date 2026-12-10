@@ -8,7 +8,7 @@ public class App {
 
         // Ask for the user's name
         System.out.print("Enter your name: ");
-[->|]        String name = [-scanner-].nextLine();
+[->|]        String name = [=scanner=].nextLine();
 @@suggest
 [+scan+]
 @@end

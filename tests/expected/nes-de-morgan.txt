@@ -1,7 +1,7 @@
 @start 1
 @lang typescript
 function isValidStatus(value: string) {
-[->|]  if (value !== null [-||-] value !== undefined) {
+[->|]  if (value !== null [=||=] value !== undefined) {
 @@suggest
 [+&&+]
 @@end
