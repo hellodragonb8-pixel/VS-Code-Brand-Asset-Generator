@@ -1186,7 +1186,79 @@ function decorate(L, P, opts) {
       if (R.cursor != null && R.cursor <= j0) R.cursor = null;
     }
   });
+  if (P.gray) {
+    L.rows.forEach((o, ri) => boxDrawing(o, rows[ri]));
+    /* then the upright │ between table rows: under or over a corner or tee of a table row next to it */
+    const joins = L.rows.map(o => [...o.text].map((c, i) => /[┌┐└┘├┤┬┴┼│]/.test(c) ? o.xs[i] : null).filter(x => x != null));
+    L.rows.forEach((o, ri) => { const near = [...(joins[ri - 1] || []), ...(joins[ri + 1] || [])]; if (near.length) uprights(o, near); });
+  }
   return rows;
+
+  /* box-drawing characters (a table drawn with ┌─┬─┐): the reader has no letters for them.
+     They are thin lines that join up across cells and rows, so they are read from the picture:
+     which way lines leave each character cell (left, right, up, down) says which one it is. */
+  function boxDrawing(o, R) {
+    if (!o.text.trim()) return;
+    const ym = o.ym != null ? o.ym : o.yc, top = Math.round(ym - half), bot = Math.round(ym + half);
+    /* (from the picture itself: thin faint upright lines were wiped from the reading copy as
+       indent guides, and these are some) */
+    const ink = (x, y) => { x = Math.round(x); if (x < 0 || x >= P.W || y < 0 || y >= P.H) return false; if (!P.rgb) return P.gray[y * P.W + x] < 128; return dist(px(P, x, y), P.bg) >= 45; };
+    const first = o.xs[o.text.length - o.text.trimStart().length] - cw * 0.5;
+    /* an upright stroke at x running from y a to y b, give or take a pixel either side */
+    const stroke = (x, a, b) => { for (let d = -3; d <= 3; d++) { let ok = true; for (let y = a; y <= b && ok; y++) ok = ink(x + d, y) || ink(x + d, y - 1) || ink(x + d, y + 1); if (ok) return true; } return false; };
+    /* a thin line: clear just above and below along most of it (letters run together are tall) */
+    const gapY = Math.max(4, Math.round(pitch * 0.12));
+    const flat = (a, b, y) => { let n = 0, all = 0; for (let x = a; x < b; x += 2) { all++; if (ink(x, y - gapY) || ink(x, y + gapY)) n++; } return n <= all * 0.25; };
+    /* a level line: the longest run of ink on one pixel row near the middle */
+    let H = null;
+    for (let y = Math.round(ym - half * 0.4); y <= ym + half * 0.4; y++) {
+      let run = 0;
+      for (let x = Math.max(0, Math.round(first)); x <= P.W; x++) {
+        if (x < P.W && ink(x, y)) { run++; continue; }
+        if (run >= cw * 2.5 && (!H || run > H.e - H.x) && flat(x - run, x, y)) H = { x: x - run, e: x, y };
+        run = 0;
+      }
+    }
+    const swap = (a, b, t) => {   /* the text between a and b (pixel positions) becomes t */
+      let i = o.xs.findIndex(x => x >= a), j = i; if (i < 0) return;
+      while (j < o.text.length && o.xs[j] <= b) j++;
+      /* (inside a string, its whole content: where the reader put each mark is unreliable here) */
+      const q1 = o.text.lastIndexOf('"', Math.min(i + 1, o.text.length - 1)), q2 = o.text.indexOf('"', Math.max(q1 + 1, j - 1));
+      if (q1 >= 0 && q2 > q1 && o.text.slice(q1 + 1, q2).length <= t.length + 4 && !/[A-Za-z]{3}/.test(o.text.slice(q1 + 1, q2))) { i = q1 + 1; j = q2; }
+      else { while (i < j && /["'(]/.test(o.text[i])) i++; while (j > i && /["');]/.test(o.text[j - 1])) j--; }
+      o.text = o.text.slice(0, i) + t + o.text.slice(j);
+      const step = t.length > 1 ? (b - a) / (t.length - 1) : 0;
+      o.xs.splice(i, j - i, ...[...t].map((c, k) => a + k * step));
+      R.kinds.splice(i, j - i, ...[...t].map(() => 'code'));
+    };
+    if (H) {
+      /* a line of cells from the left end of the level line to its right end (a corner's arm
+         starts in the middle of its cell) */
+      const n = Math.round((H.e - H.x) / cw), step = (H.e - H.x) / n;
+      if (n < 3) return;
+      const yU = Math.round(H.y - 3), yD = Math.round(H.y + 3);
+      let t = '';
+      for (let j = 0; j <= n; j++) {
+        const x = H.x + j * step, l = j > 0, r = j < n;
+        /* (an arm reaches most of the way to the next row: the line can be taller than the font) */
+        const up = stroke(x, Math.round(H.y - half * 0.55), yU), dn = stroke(x, yD, Math.round(H.y + half * 0.55));
+        t += l && r ? (up && dn ? '┼' : up ? '┴' : dn ? '┬' : '─') : r ? (up && dn ? '├' : up ? '└' : dn ? '┌' : '─') : (up && dn ? '┤' : up ? '┘' : dn ? '┐' : '─');
+      }
+      /* (a long level line on its own could be a rule of some other kind: a table has corners) */
+      if (!/[^─]/.test(t) && n < 8) return;
+      swap(H.x - cw * 0.5, H.e + cw * 0.5, t);
+      return;
+    }
+  }
+  /* the │ of a table, read as | or a thin letter: where the row above or below has a join */
+  function uprights(o, near) {
+    for (let i = 0; i < o.text.length; i++) {
+      if (!/[|!lI1]/.test(o.text[i])) continue;
+      if (near.some(x => Math.abs(x - o.xs[i]) < cw * 0.6)) o.text = o.text.slice(0, i) + '│' + o.text.slice(i + 1);
+    }
+    /* (a table row draws all its uprights alike: the rest of the | in the same string follow) */
+    o.text = o.text.replace(/"[^"]*"/g, str => (str.includes('│') ? str.replace(/\|/g, '│') : str));
+  }
 }
 /* rows, highlights and boxes into the restyler's code: { start, lang, rows: [{ segs, box }] } */
 function segsOf(o, R) {
@@ -1384,7 +1456,12 @@ async function analyze(src, w, h, recognize) {
     for (const line of tsv.split('\n')) {
       const c = line.split('\t'); if (c[0] !== '5' || c.length < 12) continue;
       const wx = +c[6], wy = +c[7], ww = +c[8], wh = +c[9], conf = +c[10], t = c[11];
-      if (conf >= 40 || !t.trim() || Math.abs(ww / L.cw - t.length) < 1.2) continue;
+      /* (also a short unsure word much wider than its letters: spaces lost inside it, "1?n:" for "1 ? n :") */
+      const wide = conf < 65 && t.length <= 6 && ww / L.cw - t.length >= 0.7 &&
+        /* (on a line of code read surely elsewhere, or itself fairly sure brackets: not junk on an
+           empty line under a widget) */
+        ((conf >= 50 && /^[^A-Za-z0-9]+$/.test(t)) || tsv.split('\n').some(l => { const d = l.split('\t'); return d[0] === '5' && d.length >= 12 && +d[10] >= 80 && d[11].trim().length >= 2 && Math.abs(+d[7] + +d[9] / 2 - (wy + wh / 2)) < L.pitch * 0.4; }));
+      if (!t.trim() || (!wide && (conf >= 40 || Math.abs(ww / L.cw - t.length) < 1.2))) continue;
       const o = L.rows.find(o => Math.abs(o.yc - (wy + wh / 2)) < L.pitch * 0.4); if (!o) continue;
       /* the colour behind, just above and below the letters, in runs at least half a letter wide */
       const xs0 = Math.round(wx - L.cw * 0.5), runs = [], cuts = [];
@@ -1395,7 +1472,7 @@ async function analyze(src, w, h, recognize) {
       const solid = runs.filter(r => r.e - r.x + 1 >= L.cw * 0.5);
       for (let i = 1; i < solid.length; i++) if (solid[i].on !== solid[i - 1].on) cuts.push(Math.round((solid[i - 1].e + solid[i].x) / 2));
       const inner = cuts.filter(x => x > wx + L.cw * 0.3 && x < wx + ww - L.cw * 0.3);
-      if (!inner.length) continue;
+      if (!inner.length && !wide) continue;
       /* the letters are evenly spaced: each cell of the grid is read on its own, as one letter,
          up to where the next word starts (a faint letter at the end may have been left out) */
       const others = tsv.split('\n').map(l => l.split('\t')).filter(c => c[0] === '5' && c.length >= 12 && c[11].trim() && c.join('\t') !== line && Math.abs(+c[7] + +c[9] / 2 - o.yc) < L.pitch * 0.4).map(c => [+c[6], +c[6] + +c[8]]);
@@ -1412,14 +1489,16 @@ async function analyze(src, w, h, recognize) {
         const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(P.canvas, xa2, y0, xb2 - xa2, y1 - y0, pad, pad, xb2 - xa2, y1 - y0);
         const w = words(await recognize(cv, 10)).filter(w => w.t.trim()).sort((a, b) => b.conf - a.conf)[0];
         if (!w || w.t.length !== 1) { got.length = 0; break; }
-        /* a faint colon read as a full stop: two dots, one over the other */
-        if (/[.,]/.test(w.t)) {
-          let parts = 0, on = false;
+        /* a faint colon read as a full stop or a letter: two small dots, one over the other (an
+           i has a tall stem under its dot, an = two wide bars) */
+        {
+          const parts = []; let cur = null;
           for (let y = Math.round(o.yc - L.pitch * 0.4); y <= o.yc + L.pitch * 0.4; y++) {
-            let n = 0; for (let x = xa2 + 2; x < xb2 - 2; x++) if (P.gray[y * P.W + x] < 128) n++;
-            if (n && !on) parts++; on = n > 0;
+            let n = 0, l = 1e9, r = -1; for (let x = xa2 + 2; x < xb2 - 2; x++) if (P.gray[y * P.W + x] < 128) { n++; l = Math.min(l, x); r = Math.max(r, x); }
+            if (n) { if (!cur) parts.push(cur = { h: 0, w: 0 }); cur.h++; cur.w = Math.max(cur.w, r - l + 1); } else cur = null;
           }
-          if (parts === 2) { w.t = w.t === ',' ? ';' : ':'; w.conf = 60; }
+          const dots = parts.length === 2 && parts.every(q => q.h <= L.pitch * 0.2 && q.w <= L.cw * 0.45);
+          if (dots && (/[.,]/.test(w.t) || w.conf < 80)) { w.t = w.t === ',' ? ';' : ':'; w.conf = 60; }
         }
         got.push({ ...w, x: w.x - pad + xa2, y: w.y - pad + y0 });
       }
@@ -1491,6 +1570,10 @@ function fixCode(t) {
   t = t.replace(/^(\s*)Class(?= [A-Z]\w*\s*[:({])/, '$1class');
   /* "n - 1" read as "n --1" (a minus can't be followed by -- and a number) */
   t = t.replace(/(\w) --(?=\d)/g, '$1 - ');
+  /* an empty pair of braces with its first one read as ( ("(}" closes nothing it opened) */
+  t = t.replace(/\(\}/g, '{}');
+  /* a semicolon after a call that ends with a string, read as 3 */
+  t = t.replace(/(["'`]\))3$/, '$1;');
   /* a zero read as @ or a letter O inside square brackets ("board[@]") */
   t = t.replace(/\[[@®©OQ]\]/g, '[0]');
   /* a stray quote mark before the code (the edge of an arrow or a box), that pairs with nothing */
