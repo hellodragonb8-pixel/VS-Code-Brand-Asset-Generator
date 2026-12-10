@@ -9,7 +9,7 @@ class Penguin:
         self.hungry = True
         self.last_ate_time = None
 
-[->|][-class Fa-]
+[->|][=class Fa=]
 @@suggest
 [+class Fish:+]
 [+    def __init__(self, type):+]

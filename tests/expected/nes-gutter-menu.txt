@@ -7,7 +7,7 @@ function multiply(a: number, b: number = 1): number {
 
 // Function with Optional Parameters
 function farewell(name: string, greeting?: string): string {
-[->|]    return `${greeting || '[-Hello-]'}, ${name}!`;
+[->|]    return `${greeting || '[=Hello=]'}, ${name}!`;
 @@suggest
 [+Goodbye+]
 @@end

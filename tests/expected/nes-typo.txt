@@ -5,7 +5,7 @@ function multiply(a: number, b: number = 1): number {
 }
 
 // Arrow Function
-[->|][-conts-] add = (a: number, b: number): number => a + b;[|]
+[->|][=conts=] add = (a: number, b: number): number => a + b;[|]
 @@suggest
 [+const+]
 @@end
