@@ -1,0 +1,2 @@
+Screenshot starts at line 20, but current redraw starts at line 1 and then adds number 20 next to line 1. 
+Line 22 is a closed bracket ] but crrent redraw sees an J

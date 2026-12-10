@@ -1,0 +1,3 @@
+Line numbers are off, screenshot starts at line 13, current redraw starts at 11. 
+Line 13 in current redraw is suppose to have a green arrow. It redraws n as 7: strikethrough
+Line 15 current redraw forgot to add }

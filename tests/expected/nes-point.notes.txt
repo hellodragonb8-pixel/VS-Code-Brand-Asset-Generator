@@ -1,0 +1,1 @@
+Line 2 there is a weird glyph, current redraw sees it at the letter e, but I think we can skip over glyphs and not have to redraw something that is not recognizable, what do you think?

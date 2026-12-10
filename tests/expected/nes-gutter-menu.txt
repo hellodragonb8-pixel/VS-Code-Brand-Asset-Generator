@@ -1,0 +1,19 @@
+@start 1
+@lang typescript
+// Function with Default Parameters
+function multiply(a: number, b: number = 1): number {
+    return a * b;
+}
+
+// Function with Optional Parameters
+function farewell(name: string, greeting?: string): string {
+[->|]    return `${greeting || '[-Hello-]'}, ${name}!`;
+@@suggest
+[+Goodbye+]
+@@end
+}
+
+// Fibonacci function
+function fib(n: number): number {
+    return n <= 1 ? n : fib(n - 1) + fib(n - 2);
+}

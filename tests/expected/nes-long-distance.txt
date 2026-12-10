@@ -1,0 +1,24 @@
+@start 25
+@lang rust
+impl Game {
+    fn new() -> Self {
+        Game {
+            board: [Cell::Empty; 9],
+            active[|]_player: Cell::X,
+@@suggest
+self.board[position] = self.[+active+]_player;
+@@end
+        }
+    }
+
+    fn display_board(&self) {
+        println!();
+        println!("  1   2   3");
+        println!("┌───┬───┬───┐");
+        println!("│ {} │ {} │ {} │", self.board[0], self.board[1], self.board[2]);
+        println!("├───┼───┼───┤");
+        println!("│ {} │ {} │ {} │", self.board[3], self.board[4], self.board[5]);
+        println!("├───┼───┼───┤");
+        println!("│ {} │ {} │ {} │", self.board[6], self.board[7], self.board[8]);
+        println!("└───┴───┴───┘");
+        println!();

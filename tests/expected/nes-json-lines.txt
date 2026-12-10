@@ -1,0 +1,10 @@
+@start 20
+@lang json
+            "title": "Hello World"
+[++]        },
+[++]        {
+[++]            "command": "extension.dateTime",
+[++]            "title": "Show Date and Time"
+[->|]        }
+    ]
+},

@@ -1,0 +1,8 @@
+@start 7
+@lang javascript
+var users = [
+    {id: 1, username: "Chris"},
+    {id: 2, username: "Bob"},
+    {id: 3, username: "Jim"},
+    [~{id: 4, username: "John"},~]
+]

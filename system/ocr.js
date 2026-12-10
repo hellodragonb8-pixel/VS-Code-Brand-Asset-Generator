@@ -16,7 +16,11 @@
   read()        does all of it, and returns code the restyler (system/code.js) can draw.
 */
 (function () {
-const READER = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', MODEL = 'system/ocr/eng-traineddata.json';
+/* (the model sits next to this script, so pages in other folders, such as the tests, find it too) */
+const READER = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const MODEL = document.currentScript && document.currentScript.src ? new URL('ocr/eng-traineddata.json', document.currentScript.src).href : 'system/ocr/eng-traineddata.json';
+/* what the last reading found, for the test page's overlay (coordinates in the enlarged picture; divide by scale) */
+let lastDebug = null;
 
 /* ---------- the picture ---------- */
 /* small text is enlarged; very large screenshots are brought down to keep reading quick */
@@ -105,14 +109,26 @@ function inkify(d, W, H, scale) {
      below it. It is remembered, then wiped from the reading copy so the letters read cleanly. */
   const inkAt = (k, y) => gray[y * W + k] < 110;
   /* the letter size, from the height of the bands of rows that have ink in them */
-  const bands = []; let run = 0;
-  for (let y = 0; y <= H; y++) {
-    let n = 0; if (y < H) for (let k = 0; k < W; k += 2) if (gray[y * W + k] < 128 && ++n >= 3) break;
-    if (n >= 3) run++; else { if (run >= 4) bands.push(run); run = 0; }
-  }
-  bands.sort((a, b) => a - b);
-  /* (the middle of the taller half: thin rules and scraps make short bands too) */
-  const tall = bands.slice(bands.length >> 1), hT = tall.length ? tall[tall.length >> 1] : 24 * (scale || 1);
+  const bandsIn = (strips) => {
+    const bands = [];
+    for (let s = 0; s < strips; s++) {
+      const ka = Math.floor(W * s / strips), kb = Math.floor(W * (s + 1) / strips); let run = 0;
+      for (let y = 0; y <= H; y++) {
+        let n = 0; if (y < H) for (let k = ka; k < kb; k += 2) if (gray[y * W + k] < 128 && ++n >= 3) break;
+        if (n >= 3) run++; else { if (run >= 4) bands.push(run); run = 0; }
+      }
+    }
+    bands.sort((a, b) => a - b);
+    /* (the middle of the taller half: thin rules and scraps make short bands too) */
+    const tall = bands.slice(bands.length >> 1);
+    return tall.length ? tall[tall.length >> 1] : 0;
+  };
+  /* (measured again in upright strips when the lines seem to run together: text side by side, a
+     popup beside the code, fills the gaps between the lines) */
+  let hT = bandsIn(1);
+  const hS = bandsIn(4);
+  if (hS && hT > hS * 1.4) hT = hS;
+  if (!hT) hT = 24 * (scale || 1);
   /* the edges of a highlight patch: faint straight upright lines, longer than the faint edge of
      any letter stroke, between two different background colours. Wipe them so they don't read as | or [ */
   {
@@ -136,6 +152,51 @@ function inkify(d, W, H, scale) {
       }
     }
   }
+  /* indent guides: faint thin upright lines with plain background both sides, at least a line
+     tall. Wiped, so they don't join the word next to them ("c onsole") or read as |. (The text
+     cursor is drawn at full strength, not faint.) */
+  {
+    const reach = Math.max(3, Math.round(2 * (scale || 1))), LEN = Math.round(hT * 1.2);
+    const faint = v => v >= 70 && v < 235;
+    const guide = (k, y) => {
+      const i = y * W + k; if (!faint(gray[i])) return false;
+      let l = false, r = false;
+      for (let d = 1; d <= reach + 1; d++) { if (k - d >= 0 && gray[i - d] >= 235) l = true; if (k + d < W && gray[i + d] >= 235) r = true; }
+      return l && r;
+    };
+    for (let k = 1; k < W - 1; k++) {
+      let y0 = -1;
+      for (let y = 0; y <= H; y++) {
+        if (y < H && guide(k, y)) { if (y0 < 0) y0 = y; continue; }
+        /* (only on one plain background: the edges of a coloured fill or a box separate two colours) */
+        let same = false;
+        if (y0 >= 0 && y - y0 >= LEN) {
+          const o = reach + 2; let n = 0, m = 0;
+          if (k - o >= 0 && k + o < W) for (let yy = y0; yy < y; yy += 2) {
+            const l = (yy * W + k - o) * 4, r = (yy * W + k + o) * 4; m++;
+            if (Math.max(Math.abs(d[l] - d[r]), Math.abs(d[l + 1] - d[r + 1]), Math.abs(d[l + 2] - d[r + 2])) <= 6) n++;
+          }
+          /* (a line cut off by the edge of the picture can't be told apart) */
+          same = m > 0 && n >= m * 0.8 && y0 > 0 && y < H;
+          /* (the side of a box has its top or bottom edge running off sideways from an end) */
+          if (same) for (const ye of [y0, y - 1]) for (let dy = -3; dy <= 3 && same; dy++) for (const dir of [-1, 1]) {
+            const yy = ye + dy; if (yy < 0 || yy >= H) continue;
+            let run = 0; for (let x = k + dir * (reach + 1); x >= 0 && x < W && gray[yy * W + x] < 235; x += dir) run++;
+            if (run >= hT) { same = false; break; }
+          }
+          /* (a guide marks the indentation: nothing written just before it. A text cursor stands
+             right after the letters it follows.) */
+          if (same) {
+            let ink = 0; const xa = Math.max(0, Math.round(k - reach - hT * 0.6));
+            for (let yy = y0; yy < y; yy += 2) for (let x = xa; x < k - reach; x++) if (gray[yy * W + x] < 160) ink++;
+            if (ink >= 3) same = false;
+          }
+        }
+        if (same) for (let yy = y0; yy < y; yy++) for (let d = -reach; d <= reach; d++) { const kk = k + d; if (kk >= 0 && kk < W && faint(gray[yy * W + kk])) gray[yy * W + kk] = 255; }
+        y0 = -1;
+      }
+    }
+  }
   const MIN = Math.max(24, Math.round(hT * 0.9)), THICK = Math.max(5, Math.round(hT * 0.2)), strikes = [];
   let open = [];
   const close = r => {
@@ -146,7 +207,26 @@ function inkify(d, W, H, scale) {
     const look = y => { if (y < 0 || y >= H) return { f: 0, n: 0 }; let n = 0, parts = 0, on = false; for (let k = r.x0; k < r.x1; k++) { const i = inkAt(k, y); if (i) { n++; if (!on) parts++; } on = i; } return { f: n / (r.x1 - r.x0), n: parts }; };
     const best = ys => ys.map(look).reduce((a, b) => (b.f > a.f ? b : a));
     const up = best([r.y0 - gap - 1, r.y0 - gap - 3]), dn = best([r.y1 + gap + 1, r.y1 + gap + 3]);
-    if (up.f >= 0.2 && dn.f >= 0.2 && up.n >= 2 && dn.n >= 2) strikes.push(r);
+    if (!(up.f >= 0.2 && dn.f >= 0.2 && up.n >= 2 && dn.n >= 2)) return;
+    /* a stroke drawn through the text crosses the gaps between letters, where the ink is only as
+       tall as the stroke. Small letters blurred together when enlarged ("me") make a long run too,
+       but it is letter-high almost all the way: thin only at its ends. */
+    const ym = Math.round((r.y0 + r.y1) / 2), own = r.y1 - r.y0 + 1, thin = [];
+    for (let k = r.x0; k < r.x1; k++) {
+      let a = ym, b = ym;
+      while (a > 0 && ym - a < hT && inkAt(k, a - 1)) a--;
+      while (b < H - 1 && b - ym < hT && inkAt(k, b + 1)) b++;
+      thin.push(b - a + 1 <= own + 3);
+    }
+    /* (a gap between letters is at least a pixel or two of the original picture) */
+    const minGap = Math.max(2, Math.round(2 * (scale || 1)));
+    let lo = 0, hi = thin.length - 1, inner = 0;
+    while (lo <= hi && thin[lo]) lo++;
+    while (hi >= lo && thin[hi]) hi--;
+    for (let k = lo, run = 0; k <= hi + 1; k++) { if (k <= hi && thin[k]) { run++; continue; } if (run >= minGap) inner++; run = 0; }
+    /* (two letters blurred into each other can leave one thin bridge where they touch: a real
+       stroke crosses every gap in the word, so at least two) */
+    if (inner >= 2) strikes.push(r);
   };
   for (let y = 0; y < H; y++) {
     const runs = []; let k = 0;
@@ -274,34 +354,48 @@ function weakTint(c, ref) {
    A box floating over the code (a next edit suggestion, a popup) has a thin border all round.
    Find thin straight lines of one colour, pair a top with a bottom of the same width, and keep
    the pairs whose sides are there too. */
-function findBoxes(P) {
+function findBoxes(P, dbg) {
   const { W, H, bg } = P, minW = Math.max(16, Math.round((P.hT || 40) * 0.35)), found = [];
   const same = (a, b) => dist(a, b) <= 12;
   const lines = [];
   for (let y = 6; y < H - 6; y++) {
-    let x = 0;
+    /* stretches of one colour along the row */
+    const segs = []; let x = 0;
     while (x < W) {
       const c = px(P, x, y);
       if (dist(c, bg) <= 14) { x++; continue; }
       let e = x + 1; while (e < W && same(px(P, e, y), c)) e++;
-      if (e - x >= minW) {
-        let thin = 0, n = 0;
-        for (let k = 0; k < 9; k++) { const xx = Math.round(x + (e - x) * (k + 0.5) / 9); n++; if (!same(px(P, xx, y - 5), c) && !same(px(P, xx, y + 5), c)) thin++; }
-        if (thin >= 7) {
-          const last = lines[lines.length - 1];
-          if (last && last.y2 === y - 1 && Math.abs(last.x1 - x) <= 3 && Math.abs(last.x2 - e) <= 3 && same(last.c, c)) last.y2 = y;
-          else lines.push({ y1: y, y2: y, x1: x, x2: e, c });
-        }
-      }
-      x = e;
+      segs.push({ x, e, c }); x = e;
+    }
+    /* a border's colour drifts a little along it (smoothing, a rounded corner): stretches that touch
+       and are close in colour are one line */
+    const merged = [];
+    for (const s of segs) {
+      const last = merged[merged.length - 1];
+      if (last && s.x - last.e <= 2 && dist(s.c, last.c) <= 16) { const a = last.e - last.x, b = s.e - s.x; last.c = last.c.map((v, i) => (v * a + s.c[i] * b) / (a + b)); last.e = s.e; }
+      else merged.push(Object.assign({}, s));
+    }
+    for (const { x, e, c } of merged) {
+      if (e - x < minW) continue;
+      let thin = 0;
+      for (let k = 0; k < 9; k++) { const xx = Math.round(x + (e - x) * (k + 0.5) / 9); if (!same(px(P, xx, y - 5), c) && !same(px(P, xx, y + 5), c)) thin++; }
+      if (thin < 7) continue;
+      const last = lines[lines.length - 1];
+      if (last && last.y2 === y - 1 && Math.abs(last.x1 - x) <= 3 && Math.abs(last.x2 - e) <= 3 && same(last.c, c)) last.y2 = y;
+      else lines.push({ y1: y, y2: y, x1: x, x2: e, c });
     }
   }
-  const side = (x, y1, y2, c) => { let ok = 0, n = 0; for (let y = y1; y < y2; y += 2) { n++; for (let dx = -3; dx <= 3; dx++) if (same(px(P, x + dx, y), c)) { ok++; break; } } return n && ok / n >= 0.85; };
+  /* each side: the border's colour near the ends of the top line, for most of the height. (A
+     rounded corner moves the top line's ends in from the sides: a wide box is searched further.) */
+  const side = (x, y1, y2, c, reach) => { let ok = 0, n = 0; for (let y = y1; y < y2; y += 2) { n++; for (let dx = -reach; dx <= reach; dx++) if (same(px(P, x + dx, y), c)) { ok++; break; } } return n && ok / n >= 0.85; };
+  if (dbg) dbg.lines = lines.map(l => [l.x1, l.y1, l.x2, l.y2, l.c.map(Math.round)]);
   for (const t of lines) for (const b of lines) {
     if (b.y1 - t.y2 < 16 || Math.abs(t.x1 - b.x1) > 14 || Math.abs(t.x2 - b.x2) > 14 || !same(t.c, b.c)) continue;
+    if (dbg) (dbg.pairs = dbg.pairs || []).push([t.x1, t.y1, b.x2, b.y2]);
     const x1 = Math.min(t.x1, b.x1), x2 = Math.max(t.x2, b.x2), r = Math.min(14, Math.floor((b.y1 - t.y2) / 3));
-    if (x2 - x1 > W * 0.92 || x1 < W * 0.02) continue;
-    if (!side(x1, t.y2 + r, b.y1 - r, t.c) || !side(x2 - 1, t.y2 + r, b.y1 - r, t.c)) continue;
+    if (x2 - x1 > W * 0.92 || x1 < 2) continue;
+    const reach = Math.max(3, Math.min(18, Math.round((x2 - x1) * 0.1)));
+    if (!side(x1, t.y2 + r, b.y1 - r, t.c, reach) || !side(x2 - 1, t.y2 + r, b.y1 - r, t.c, reach)) continue;
     /* the soft edge of a filled highlight is a blend of the colours either side of it, not a border */
     const xm = Math.round((x1 + x2) / 2), inside = px(P, xm, t.y2 + 4), outside = px(P, xm, t.y1 - 4);
     if ([0.15, 0.3, 0.45, 0.6, 0.75, 0.9].some(k => dist(t.c, outside.map((v, i) => v + (inside[i] - v) * k)) <= 14)) continue;
@@ -309,8 +403,51 @@ function findBoxes(P) {
   }
   found.sort((a, b) => (a.x2 - a.x1) * (a.y2 - a.y1) - (b.x2 - b.x1) * (b.y2 - b.y1));
   const keep = [];
-  for (const f of found) if (!keep.some(k => f.x1 < k.x2 && f.x2 > k.x1 && f.y1 < k.y2 && f.y2 > k.y1)) keep.push(f);
+  /* (a box that holds a smaller one whole, such as a suggestion box with a badge in it, stays too) */
+  const holds = (f, k) => f.x1 <= k.x1 && f.x2 >= k.x2 && f.y1 <= k.y1 && f.y2 >= k.y2;
+  for (const f of found) if (!keep.some(k => f.x1 < k.x2 && f.x2 > k.x1 && f.y1 < k.y2 && f.y2 > k.y1 && !holds(f, k))) keep.push(f);
   return keep;
+}
+
+/* A suggestion box beside the code with no border, only a green fill (the next edit widget showing
+   new lines to the right of the line they follow). Found after a first reading, from the rows: a
+   green background two or more rows tall, with code of the line itself to its left. (Lines a
+   suggestion adds are green too, but start where the code does, with nothing to their left.) */
+function findSidePanels(P, L) {
+  const { W } = P, { cw, pitch } = L, half = pitch / 2, out = [];
+  const green = (x, y) => { const c = px(P, x, y), d = dist(c, P.bg); return d >= 10 && d < 70 && tint(c, P.bg) === 'ins'; };
+  /* each row: green stretches just above and below its letters */
+  const runs = L.rows.map(o => {
+    const ys = [Math.round(o.yc - half * 0.8), Math.round(o.yc + half * 0.8)], got = [];
+    let x = 0;
+    while (x < W) {
+      if (!ys.every(y => green(x, y))) { x++; continue; }
+      let e = x + 1, miss = 0;
+      while (e < W && miss < cw) { if (ys.every(y => green(e, y))) miss = 0; else miss++; e++; }
+      e -= miss;
+      if (e - x >= cw * 4) got.push([x, e]);
+      x = e + 1;
+    }
+    return got;
+  });
+  const used = runs.map(r => r.map(() => false));
+  for (let i = 0; i < runs.length; i++) runs[i].forEach(([a, b], k) => {
+    if (used[i][k]) return;
+    used[i][k] = true;
+    const p = { x1: a, x2: b, r0: i, r1: i };
+    for (let j = i + 1; j < runs.length; j++) {
+      const m = runs[j].findIndex(([c, d], q) => !used[j][q] && Math.min(d, p.x2) - Math.max(c, p.x1) > Math.min(d - c, p.x2 - p.x1) * 0.7);
+      if (m < 0) break;
+      used[j][m] = true; p.x1 = Math.min(p.x1, runs[j][m][0]); p.x2 = Math.max(p.x2, runs[j][m][1]); p.r1 = j;
+    }
+    if (p.r1 - p.r0 < 1) return;
+    /* the line's own code to the left of it, on one of its rows */
+    let left = false;
+    for (let r = p.r0; r <= p.r1; r++) { const o = L.rows[r]; for (let c = 0; c < o.text.length; c++) if (o.text[c] !== ' ' && o.xs[c] < p.x1 - cw) left = true; }
+    if (!left) return;
+    out.push({ x1: p.x1, x2: p.x2, y1: Math.round(L.rows[p.r0].yc - half), y2: Math.round(L.rows[p.r1].yc + half), t: 0, kind: 'suggest', anchorY: L.rows[p.r0].yc });
+  });
+  return out;
 }
 
 /* What each box is. VS Code draws several kinds:
@@ -324,6 +461,9 @@ function classifyBoxes(P, boxes) {
   const hT = P.hT || 40;
   for (const b of boxes) {
     const w = b.x2 - b.x1, h = b.y2 - b.y1;
+    /* a menu opened from the gutter (Copilot's Go To / Accept, Reject, Settings) starts at the left
+       edge, over the line numbers: it is not code. (Suggestion boxes sit beside the code.) */
+    if (b.x1 < P.W * 0.06 && h >= hT * 1.5 && w >= hT * 3) { b.kind = 'popup'; continue; }
     /* shorter than a line: only a filled square (a colour swatch) counts; the bowl of a P doesn't */
     if (h < hT * 0.75) {
       const fill = modeColor(P.rgb, P.W, b.x1 + b.t + 1, b.y1 + b.t + 1, b.x2 - b.t - 1, b.y2 - b.t - 1, 1);
@@ -389,7 +529,13 @@ function findSquares(P) {
 }
 function findBadges(P) {
   const { W, H } = P, hT = P.hT || 40, minRun = Math.max(10, Math.round(hT * 0.5)), gap = Math.round(hT * 1.1), rects = [];
-  const blue = i => { const r = P.rgb[i * 4], g = P.rgb[i * 4 + 1], b = P.rgb[i * 4 + 2]; return b >= 150 && b - r >= 90 && b - g >= 40; };
+  /* bright blue anywhere; in the gutter (the left edge of the picture), any strong colour: VS Code's
+     Tab arrow badge is green or blue depending on the theme. (A selection, a tinted highlight or a
+     coloured letter is too dim or too thin to count.) */
+  const gutterX = W * 0.12;
+  const blue = i => { const r = P.rgb[i * 4], g = P.rgb[i * 4 + 1], b = P.rgb[i * 4 + 2];
+    if (b >= 150 && b - r >= 90 && b - g >= 40) return true;
+    return (i % W) < gutterX && Math.max(r, g, b) >= 100 && Math.max(r, g, b) - Math.min(r, g, b) >= 60; };
   let open = [];
   for (let y = 0; y < H; y++) {
     const runs = []; let x = 0;
@@ -410,6 +556,32 @@ function findBadges(P) {
   }
   rects.push(...open);
   return rects.filter(r => r.y2 - r.y1 >= hT * 0.45 && r.x2 - r.x1 >= hT * 0.8).map(r => Object.assign(r, { tab: r.x1 < W * 0.12 && r.x2 < W * 0.25 && r.y2 - r.y1 < hT * 1.8 }));
+}
+/* the coloured stripes between the line numbers and the code (lines changed, added or removed
+   since the last commit): thin upright bars, solid or dotted, taller than any letter. Wiped from
+   the reading copy so they don't read as | or }. Only near the left edge, where the gutter is. */
+function findGutterBars(P) {
+  const { W, H, rgb } = P, hT = P.hT || 40, X = Math.round(W * 0.25), spans = [], out = [];
+  if (!rgb) return out;
+  const vivid = (x, y) => { const p = (y * W + x) * 4, r = rgb[p], g = rgb[p + 1], b = rgb[p + 2], mx = Math.max(r, g, b); return mx >= 90 && mx - Math.min(r, g, b) >= 50; };
+  for (let x = 0; x < X; x++) {
+    let y0 = -1, n = 0, gap = 0;
+    for (let y = 0; y <= H; y++) {
+      if (y < H && vivid(x, y)) { if (y0 < 0) { y0 = y; n = 0; } n++; gap = 0; continue; }
+      if (y0 < 0) continue;
+      /* (dotted: short gaps are part of the bar) */
+      if (++gap <= hT * 0.25 && y < H) continue;
+      const y1 = y - gap + 1;
+      if (y1 - y0 >= hT * 1.15 && n >= (y1 - y0) * 0.35) spans.push({ x, y0, y1 });
+      y0 = -1; gap = 0;
+    }
+  }
+  /* neighbouring columns whose stretches overlap make one bar */
+  for (const s of spans) {
+    const g = out.find(g => g.x2 === s.x && Math.min(g.y2, s.y1) - Math.max(g.y1, s.y0) > 0);
+    if (g) { g.x2 = s.x + 1; g.y1 = Math.min(g.y1, s.y0); g.y2 = Math.max(g.y2, s.y1); } else out.push({ x1: s.x, x2: s.x + 1, y1: s.y0, y2: s.y1 });
+  }
+  return out.filter(b => b.x2 - b.x1 <= hT * 0.3);
 }
 /* small green patches one line tall: a replacement box under a red word ("↳ &&", "↳ const"),
    often with only a faint outline. A green line right under a red line of the same width is a
@@ -443,11 +615,12 @@ function findGreenBoxes(P) {
     for (let y = r.y1; y <= r.y2; y += 2) for (let x = r.x1; x < r.x2; x += 2) { fn++; if (green(x, y)) f++; }
     if (f < fn * 0.5) continue;
     /* the same row either side must be plain: a green patch inside a highlighted line is
-       highlighted text, not a box */
+       highlighted text, not a box. (Only a highlight's dim tint counts: coloured letters, such
+       as a teal type name, are far brighter.) */
     let side = 0;
     for (const y of [r.y1 + 3, r.y2 - 3]) for (let x = Math.round(r.x1 - hT * 6); x < r.x2 + hT * 6; x += 3) {
       if (x < 0 || x >= W || (x > r.x1 - hT * 1.5 && x < r.x2 + hT * 0.5)) continue;
-      const c = px(P, x, y); if (dist(c, bg) > 18 && /^(del|ins)$/.test(tint(c, bg))) side++;
+      const c = px(P, x, y), d = dist(c, bg); if (d > 18 && d < 70 && /^(del|ins)$/.test(tint(c, bg))) side++;
     }
     if (side >= 8) continue;
     /* a red highlight just above: columns red for most of a line's height (red letters aren't) */
@@ -491,37 +664,50 @@ function words(tsv) {
 function underscoreRuns(P, x0, x1, base, fh, cw) {
   if (!P || !P.gray || x1 - x0 < cw * 0.5) return [];
   const a = Math.max(0, Math.floor(x0)), b = Math.min(P.W, Math.ceil(x1));
+  /* the baseline as drawn: where most letters stop (a box that took in a dropped underscore
+     reaches lower than the letters do). Only ever moves it up. */
+  {
+    const ya = Math.max(0, Math.round(base - fh * 0.9)), yz = Math.min(P.H - 1, Math.round(base + 2)), cnt = [];
+    for (let y = ya; y <= yz; y++) { let n = 0; for (let x = a; x < b; x++) if (P.gray[y * P.W + x] < 128) n++; cnt.push(n); }
+    const top = Math.max(...cnt);
+    if (top >= cw * 0.5) { let k = cnt.length - 1; while (k > 0 && cnt[k] < top * 0.35) k--; const y = ya + k; if (y < base && y >= base - fh * 0.5) base = y; }
+  }
   const y0 = Math.max(0, Math.round(base + Math.max(2, fh * 0.06))), y1 = Math.min(P.H - 1, Math.round(base + fh * 0.45));
   /* ink is measured against the row's own background, so highlighted lines work too */
   const hist = new Uint32Array(32);
   for (let y = y0; y <= y1; y += 2) for (let x = a; x < b; x += 2) hist[P.gray[y * P.W + x] >> 3]++;
   let mode = 31; for (let i = 0; i < 32; i++) if (hist[i] > hist[mode]) mode = i;
   const cut = Math.min(140, mode * 8 + 4 - 70), ink = (x, y) => P.gray[y * P.W + x] < cut;
-  /* the stroke is read on the one row under the text with the longest flat runs */
-  let best = null, bestLen = 0;
-  for (let y = y0; y <= y1; y++) {
-    const segs = []; let run = 0, len = 0;
-    for (let x = a; x <= b; x++) {
-      if (x < b && ink(x, y)) { run++; continue; }
-      if (run >= cw * 0.7) { segs.push({ x: x - run, e: x }); len += run; }
-      run = 0;
-    }
-    if (len > bestLen) { bestLen = len; best = segs; best.y = y; }
-  }
-  if (!best) return [];
-  /* underscores side by side can leave a hairline gap: join them */
-  const runs = [];
-  for (const g of best) { const last = runs[runs.length - 1]; if (last && g.x - last.e < cw * 0.4) last.e = g.e; else runs.push({ x: g.x, e: g.e }); }
-  /* the edge of a highlighted line is a long rule, not an underscore */
-  const rowY = best.y;
-  const long = r => { let l = r.x, e = r.e; while (l > 0 && ink(l - 1, rowY)) l--; while (e < P.W && ink(e, rowY)) e++; return (e - l) - (r.e - r.x) > cw * 1.5; };
-  /* an underscore has nothing drawn above it; the bottom of a g or y does */
+  /* flat strokes on each pixel row under the text (the bottom of a g makes them too, so each is
+     checked on its own) */
   const yt = Math.max(0, Math.round(base - fh * 0.45)), yb = Math.round(base - Math.max(2, fh * 0.1));
-  return runs.filter(r => !long(r)).filter(r => {
+  /* an underscore has nothing drawn above it; the bottom of a g or y does */
+  const clearAbove = r => {
     const l = Math.round(r.x + (r.e - r.x) * 0.2), m = Math.round(r.e - (r.e - r.x) * 0.2); let n = 0, all = 0;
     for (let y = yt; y <= yb; y++) for (let x = l; x < m; x++) { all++; if (ink(x, y)) n++; }
     return !all || n / all < 0.06;
-  }).map(r => ({ x: r.x, n: Math.max(1, Math.floor((r.e - r.x) / cw + 0.35)) }));   /* a bracket can touch the end of the stroke */
+  };
+  /* the edge of a highlighted line is a long rule, not an underscore */
+  const long = (r, y) => { let l = r.x, e = r.e; while (l > 0 && ink(l - 1, y)) l--; while (e < P.W && ink(e, y)) e++; return (e - l) - (r.e - r.x) > cw * 1.5; };
+  const found = [];
+  for (let y = y0; y <= y1; y++) {
+    const segs = []; let run = 0;
+    for (let x = a; x <= b; x++) {
+      if (x < b && ink(x, y)) { run++; continue; }
+      if (run >= cw * 0.7) segs.push({ x: x - run, e: x });
+      run = 0;
+    }
+    /* underscores side by side can leave a hairline gap: join them */
+    const runs = [];
+    for (const g of segs) { const last = runs[runs.length - 1]; if (last && g.x - last.e < cw * 0.4) last.e = g.e; else runs.push({ x: g.x, e: g.e }); }
+    for (const r of runs) if (!long(r, y) && clearAbove(r)) found.push(r);
+  }
+  /* the same stroke on several pixel rows: its longest reading */
+  found.sort((p, q) => (q.e - q.x) - (p.e - p.x));
+  const keep = [];
+  for (const r of found) if (!keep.some(k => r.x < k.e && r.e > k.x)) keep.push(r);
+  keep.sort((p, q) => p.x - q.x);
+  return keep.map(r => ({ x: r.x, n: Math.max(1, Math.floor((r.e - r.x) / cw + 0.35)) }));   /* a bracket can touch the end of the stroke */   /* a bracket can touch the end of the stroke */
 }
 /* blank columns at least most of a character wide inside a word: a space the reader missed */
 function blankGaps(P, x0, x1, y0, y1, cw, shear) {
@@ -565,12 +751,32 @@ function layoutRows(tsv, P, cwHint) {
   let anchor = lines[0], fit = -1;
   for (const a of lines) { const n = lines.filter(l => { const f = (l.mid - a.mid) / pitch; return Math.abs(f - Math.round(f)) < 0.2; }).length; if (n > fit) { fit = n; anchor = a; } }
   const first = Math.min(...lines.map(l => Math.round((l.mid - anchor.mid) / pitch)));
-  const mid0 = anchor.mid + first * pitch, rows = new Map();
+  const mid0 = anchor.mid + first * pitch;
+  /* where the middle of each row's letters is: on the grid, moved to where its own words sit (a
+     suggestion widget can push the lines after it down by part of a line). A row with nothing
+     read takes the shift of the nearest row that has. Used for reading the colour behind it. */
+  const shift = new Map();
+  for (const l of lines) {
+    const f = (l.mid - mid0) / pitch, r = Math.round(f);
+    /* (from words with letters in them: a bracket or a quote mark sits high or reaches low) */
+    const mids = l.words.filter(w => w.conf >= 50 && w.t.replace(/[^A-Za-z0-9]/g, '').length >= 2).map(w => w.y + w.h / 2);
+    const d = median(mids) - (mid0 + r * pitch);
+    if (mids.length && Math.abs(d) < pitch * 0.3) { if (!shift.has(r)) shift.set(r, []); shift.get(r).push(d); }
+  }
+  const shiftOf = r => {
+    for (let k = 0; k < 40; k++) for (const q of [r - k, r + k]) if (shift.has(q)) return median(shift.get(q));
+    return 0;
+  };
+  /* (only a clear shift: a few pixels either way is the letters' own unevenness) */
+  const ycOf = r => { const d = shiftOf(r); return mid0 + r * pitch + (Math.abs(d) >= pitch * 0.12 ? d : 0); };
+  const rows = new Map();
   for (const l of lines) { const r = Math.max(0, Math.round((l.mid - mid0) / pitch)); if (!rows.has(r)) rows.set(r, []); rows.get(r).push(...l.words); }
   for (const r of rows.values()) r.sort((a, b) => a.x - b.x);
   const last = Math.max(...rows.keys());
   /* line numbers: a number at the start of most rows, right-aligned in a column */
-  const lead = [...rows.entries()].map(([r, l]) => ({ r, w: l[0] })).filter(o => /^\d{1,5}$/.test(o.w.t));
+  /* (a mark before the number, such as a badge read as "[>", is skipped) */
+  const leadOf = l => (l.length > 1 && l[0].t.length <= 2 && !/[A-Za-z0-9]/.test(l[0].t) && /^\d{1,5}$/.test(l[1].t)) ? l[1] : l[0];
+  const lead = [...rows.entries()].map(([r, l]) => ({ r, w: leadOf(l) })).filter(o => /^\d{1,5}$/.test(o.w.t));
   const right = median(lead.map(o => o.w.x + o.w.w));
   /* a number read together with the code next to it ("11}") is split back in two */
   if (lead.length >= 2) for (const l of rows.values()) {
@@ -596,6 +802,33 @@ function layoutRows(tsv, P, cwHint) {
       l.shift();
     }
   }
+  /* every editor line has a number, so a row with ink in the gutter column has one even when the
+     reader missed it (dim numbers) or misread it ("2@" for 20). Numbered rows count up by one: the
+     numbers read vote for where the count starts. A row whose gutter is empty is not an editor line
+     but a line a suggestion adds, or room the suggestion widget takes up. */
+  if (gutter && P && P.gray) {
+    const gl = Math.min(...gut.map(o => o.w.x)), gx0 = Math.max(0, Math.round(gl - cw * 0.3)), gx1 = Math.min(P.W, Math.round(right + cw * 0.2));
+    const inked = r => {
+      const yc = mid0 + r * pitch, y0 = Math.max(0, Math.round(yc - pitch * 0.3)), y1 = Math.min(P.H - 1, Math.round(yc + pitch * 0.3));
+      /* (a Tab arrow badge can cover the number) */
+      if ((P.badges || []).some(b => b.tab && b.y1 < yc && b.y2 > yc)) return true;
+      /* (so can a menu opened from the gutter) */
+      if ((P.popups || []).some(b => b.y1 < yc && b.y2 > yc && b.x1 < gx1 && b.x2 > gx0)) return true;
+      let n = 0;
+      /* (numbers of lines other than the current one can be very dim: anything off the background
+         counts; an empty gutter is flat background, all white in the reading copy) */
+      for (let y = y0; y <= y1; y++) for (let x = gx0; x < gx1; x++) if (P.gray[y * P.W + x] < 230) n++;
+      return n >= Math.max(6, (gx1 - gx0) * (y1 - y0 + 1) * 0.01);
+    };
+    const ordered = [];
+    for (let r = 0; r <= last; r++) if (typeof nums.get(r) === 'number' || inked(r)) ordered.push(r);
+    const votes = new Map();
+    ordered.forEach((r, i) => { const v = nums.get(r); if (typeof v === 'number') votes.set(v - i, (votes.get(v - i) || 0) + 1); });
+    if (votes.size) {
+      const k = [...votes.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+      nums.clear(); ordered.forEach((r, i) => nums.set(r, k + i));
+    }
+  }
   /* where the code starts: the leftmost column that several rows share */
   /* where the code starts: the leftmost word that is real text, not a mark in the gutter */
   const real = w => w.conf >= 50 && (w.t.length >= 2 || /[A-Za-z0-9]/.test(w.t));
@@ -605,17 +838,45 @@ function layoutRows(tsv, P, cwHint) {
   /* the baseline of a row: the bottom of words with no descenders; rows without such words
      use the usual distance between the top of a row and its baseline */
   const onBase = w => /[A-Za-z0-9]/.test(w.t) && /^[A-Za-z0-9.:'"!?=+*<>#%&-]+$/.test(w.t) && !/[gjpqy]/.test(w.t);
-  /* (the lower middle value: a box that takes in a dropped underscore reaches lower than the rest) */
-  const lowMid = a => { const b = [...a].sort((p, q) => p - q); return b[(b.length - 1) >> 1]; };
+  /* (the highest bottom: a box that takes in a dropped underscore reaches lower than the rest, and
+     no letter of these ends above the baseline. Not one far above the others, a stray box.) */
+  const lowMid = a => { const b = [...a].sort((p, q) => p - q), mid = b[(b.length - 1) >> 1]; return b[0] >= mid - fh * 0.5 ? b[0] : mid; };
   const drops = [...rows.values()].map(l => { const c = l.filter(onBase); return c.length ? lowMid(c.map(w => w.y + w.h)) - Math.min(...l.map(w => w.y)) : null; }).filter(v => v != null);
   const drop = median(drops) || fh;
   const baseOf = l => { const c = l.filter(onBase); return c.length ? lowMid(c.map(w => w.y + w.h)) : Math.min(...l.map(w => w.y)) + drop; };
   /* rebuild each row in its columns */
   const out = [];
+  /* where the code on each row starts, to tell an icon from a one-letter word */
+  const firstX = new Map();
+  for (const [r, l] of rows) { const w = l.find(w => w.x + w.w > x0 - cw * 0.3); if (w) firstX.set(r, w.x); }
+  const aligned = (r, x) => {
+    for (const d of [-1, 1]) for (let k = r + d, n = 0; k >= 0 && k <= last && n < 3; k += d) {
+      const v = firstX.get(k); if (v === undefined) continue;
+      n++; if (Math.abs(v - x) < cw * 0.6) return true;
+    }
+    return false;
+  };
   for (let r = 0; r <= last; r++) {
     let l = (rows.get(r) || []).filter(w => w.x + w.w > x0 - cw * 0.3);   /* gutter marks left of the code are dropped */
     /* an icon at the start of a line (a light bulb, a sparkle) read as a mark */
     if (l.length > 1 && l[0].t.length === 1 && !/[A-Za-z0-9}\])>({\[<#\/*@"'`.\-+!&|=;:,$_~]/.test(l[0].t) && l[1].x - (l[0].x + l[0].w) > cw * 1.2) l = l.slice(1);
+    /* ...or read as a letter ("Q", "e", "0"): one character well before the code, either unsure or
+       not where any line nearby starts */
+    /* two marks read over the same spot: the surer one stays */
+    l = l.filter(w => !(w.t.length <= 2 && l.some(v => v !== w && v.t.length <= 2 && v.conf > w.conf && Math.min(v.x + v.w, w.x + w.w) - Math.max(v.x, w.x) > w.w * 0.6)));
+    /* ...and an unsure word drawn inside a mark (a sparkle icon read as "%" and "rah") */
+    l = l.filter(w => !(w.conf < 40 && l.some(v => v !== w && v.t.length <= 2 && v.conf > w.conf && v.x <= w.x + 2 && v.x + v.w >= w.x + w.w - 2)));
+    /* a speck one or two pixels high is not a character */
+    l = l.filter(w => w.h >= Math.max(3, fh * 0.1));
+    if (l.length > 1 && l[0].t.length === 1 && l[1].x - (l[0].x + l[0].w) > cw * 1.5 && (l[0].conf < 50 || !aligned(r, l[0].x))) l = l.slice(1);
+    /* ...or as two marks, quote-like and &-like (a light bulb), with a wide gap after them */
+    if (l.length > 1 && l[0].t.length === 2 && !/[A-Za-z0-9]/.test(l[0].t) && /[‘’'`]/.test(l[0].t) && /[&@%$§©®°*]/.test(l[0].t) && l[1].x - (l[0].x + l[0].w) > cw * 1.5) l = l.slice(1);
+    /* an indent guide read as "|": a thin upright line as tall as the whole row, before the code */
+    while (l.length > 1 && /^[|!lI1]$/.test(l[0].t) && l[0].h >= pitch * (l[0].w <= cw * 0.15 ? 0.8 : 0.85)) l = l.slice(1);   /* (a hairline a little shorter too) */
+    /* an icon alone on a line (the sparkle on an empty line) */
+    /* (a letter or a sign such as % alone on a line is not code; a bracket, a quote or a comment
+       mark can be) */
+    if (l.length === 1 && l[0].t.length === 1 && !/[\])}({\[;,*\/\\`'"<>.=+-]/.test(l[0].t)) l = [];
     /* a lone unsure mark far from the rest (the edge of a highlight, a scrollbar) is dropped */
     l = l.filter((w, k) => !(k > 0 && k === l.length - 1 && w.x - (l[k - 1].x + l[k - 1].w) > cw * 6 && ((w.t.length === 1 && (w.conf < 50 || /[|!l1I]/.test(w.t))) || (w.t.length <= 3 && w.conf < 40))));
     if (!l.length) { out.push({ text: '', xs: [], r }); continue; }
@@ -682,10 +943,16 @@ function layoutRows(tsv, P, cwHint) {
       for (let i = 0; i < q.t.length; i++) xs.push(q.x + (i + 0.5) * step);
       s += q.t; endX = q.end; prev = q;
     }
-    const text = fixCode(s.replace(/\s+$/, ''));
+    const raw = s.replace(/\s+$/, ''), text = fixCode(raw);
+    /* (a fix that drops or adds characters: the positions after it move with them) */
+    if (text.length !== raw.length) {
+      let p = 0; while (p < text.length && p < raw.length && text[p] === raw[p]) p++;
+      const d = raw.length - text.length;
+      if (d > 0) xs.splice(p, d); else for (let k = 0; k < -d; k++) xs.splice(p, 0, xs[p] != null ? xs[p] : (xs[p - 1] || x0) + cw);
+    }
     out.push({ text, xs: xs.slice(0, text.length), r });
   }
-  for (const o of out) { o.num = nums.has(o.r) ? nums.get(o.r) : undefined; o.yc = mid0 + o.r * pitch; }
+  for (const o of out) { o.num = nums.has(o.r) ? nums.get(o.r) : undefined; o.yc = mid0 + o.r * pitch; o.ym = ycOf(o.r); }
   return { rows: out, cw, fh, pitch, x0, gutter, numRight: gutter ? right : null };
 }
 /* ---------- highlights ----------
@@ -700,8 +967,16 @@ function decorate(L, P, opts) {
   /* the colour behind each column of a row, read just inside its top and bottom edges (most of
      six readings must agree, so a tall letter reaching the edge doesn't count) */
   const backOf = o => {
-    const ys = [-0.9, -0.78, -0.66, -0.54, 0.54, 0.66, 0.78, 0.9].map(f => Math.round(o.yc + half * f));
-    return x => modeOf(ys.map(y => px(P, x, y)), 3);
+    const ys = [-0.9, -0.78, -0.66, -0.54, 0.54, 0.66, 0.78, 0.9].map(f => Math.round((o.ym != null ? o.ym : o.yc) + half * f));
+    /* (a patch a little off the line's middle covers only some of the readings: a colour other
+       than the editor's, read three times, once close to the letters, wins over it) */
+    return x => {
+      const cols = ys.map(y => px(P, x, y)), m = modeOf(cols, 3);
+      if (m && dist(m, P.bg) > 6) return m;
+      const other = cols.map(c => (dist(c, P.bg) > 6 ? c : null)), t = modeOf(other, 3);
+      if (t && [2, 3, 4, 5].some(i => other[i] && dist(other[i], t) <= 6)) return t;
+      return m;
+    };
   };
   /* how strongly each character stands out from what is behind it, and in what colour */
   const inkOf = (o, i, back) => {
@@ -740,7 +1015,9 @@ function decorate(L, P, opts) {
     const lead = o.text.length - o.text.trimStart().length, inText = cell.slice(lead).filter(Boolean);
     const under = modeOf(inText);
     let bandK = tint(band, P.bg);
-    if (under && inText.filter(c => dist(c, under) <= 6).length >= inText.length * 0.5 && /^(none|neutral)$/.test(bandK) && /^(del|ins)$/.test(weakTint(under, P.bg))) { band = under; bandK = weakTint(under, P.bg); }
+    /* (not for a bracket or two alone on an editor line: VS Code tints the matching bracket faintly
+       green. A short line a suggestion adds has no line number.) */
+    if (under && (o.text.replace(/\s/g, '').length >= 3 || !(L.gutter && typeof o.num === 'number')) && inText.filter(c => dist(c, under) <= 6).length >= inText.length * 0.5 && /^(none|neutral)$/.test(bandK) && /^(del|ins)$/.test(weakTint(under, P.bg))) { band = under; bandK = weakTint(under, P.bg); }
     R.band = bandK; R.bandC = band;
     /* each character: the colour behind it (a stronger patch is highlighted text), and its ink */
     o.text.split('').forEach((ch, i) => {
@@ -879,13 +1156,110 @@ function decorate(L, P, opts) {
       const b = barNear(o, o.xs[0] - cw, o.xs[o.text.length - 1] + cw * 1.5);
       if (b) { let i = o.xs.findIndex(x => x > b.x); if (i < 0) i = o.text.length; R.cursor = i; }
     }
+    /* what is left of a cursor bar, read as a | or a closing bracket with nothing to close */
+    if (R.cursor != null && R.cursor < o.text.length) {
+      const i = R.cursor, ch = o.text[i], before = o.text.slice(0, i);
+      const open = { ')': '(', ']': '[' }[ch], lone = open && before.split(open).length <= before.split(ch).length;
+      if ((ch === '|' && R.kinds[i] !== 'ghost') || lone) {
+        o.text = o.text.slice(0, i) + o.text.slice(i + 1); o.xs.splice(i, 1); R.kinds.splice(i, 1);
+        /* (and the space it took the place of, before an opening brace or an operator) */
+        if (i > 0 && /\w/.test(o.text[i - 1]) && /[{=]/.test(o.text[i] || '')) { o.text = o.text.slice(0, i) + ' ' + o.text.slice(i); o.xs.splice(i, 0, o.xs[i - 1] + cw); R.kinds.splice(i, 0, 'code'); }
+      }
+    }
+    /* a cursor only as tall as the line, inside a word: the reader reads it as | and loses an
+       underscore joined to its foot */
+    if (R.cursor == null) {
+      const m = /[A-Za-z0-9_]\|[A-Za-z0-9_]/.exec(o.text);
+      if (m && tallBar(o, o.xs[m.index + 1])) {
+        const i = m.index + 1, x = o.xs[i];
+        o.text = o.text.slice(0, i) + o.text.slice(i + 1); o.xs.splice(i, 1); R.kinds.splice(i, 1); R.cursor = i;
+        /* an underscore: a level stroke near the foot of the line, right after the bar */
+        let under = false;
+        if (P.gray && o.text[i] !== '_') for (let y = Math.round(o.yc + pitch * 0.15); y <= Math.round(o.yc + pitch * 0.5) && !under; y++) {
+          let run = 0; for (let xx = Math.round(x + cw * 0.15); xx < Math.round(x + cw * 1.1) && xx < P.W; xx++) run = P.gray[y * P.W + xx] < 120 ? run + 1 : 0, under = under || run >= cw * 0.6;
+        }
+        if (under && o.xs[i] - x > cw * 0.6) { o.text = o.text.slice(0, i) + '_' + o.text.slice(i); o.xs.splice(i, 0, x + cw * 0.5); R.kinds.splice(i, 0, R.kinds[i - 1] || 'code'); }
+      }
+    }
     const j0 = o.text.length - o.text.trimStart().length;
     if (j0 < o.text.length - 1 && /[|lI1!\[]/.test(o.text[j0]) && o.text[j0 + 1] === ' ' && tallBar(o, o.xs[j0])) {
       o.text = o.text.slice(0, j0) + ' ' + o.text.slice(j0 + 1);
       if (R.cursor != null && R.cursor <= j0) R.cursor = null;
     }
   });
+  if (P.gray) {
+    L.rows.forEach((o, ri) => boxDrawing(o, rows[ri]));
+    /* then the upright │ between table rows: under or over a corner or tee of a table row next to it */
+    const joins = L.rows.map(o => [...o.text].map((c, i) => /[┌┐└┘├┤┬┴┼│]/.test(c) ? o.xs[i] : null).filter(x => x != null));
+    L.rows.forEach((o, ri) => { const near = [...(joins[ri - 1] || []), ...(joins[ri + 1] || [])]; if (near.length) uprights(o, near); });
+  }
   return rows;
+
+  /* box-drawing characters (a table drawn with ┌─┬─┐): the reader has no letters for them.
+     They are thin lines that join up across cells and rows, so they are read from the picture:
+     which way lines leave each character cell (left, right, up, down) says which one it is. */
+  function boxDrawing(o, R) {
+    if (!o.text.trim()) return;
+    const ym = o.ym != null ? o.ym : o.yc, top = Math.round(ym - half), bot = Math.round(ym + half);
+    /* (from the picture itself: thin faint upright lines were wiped from the reading copy as
+       indent guides, and these are some) */
+    const ink = (x, y) => { x = Math.round(x); if (x < 0 || x >= P.W || y < 0 || y >= P.H) return false; if (!P.rgb) return P.gray[y * P.W + x] < 128; return dist(px(P, x, y), P.bg) >= 45; };
+    const first = o.xs[o.text.length - o.text.trimStart().length] - cw * 0.5;
+    /* an upright stroke at x running from y a to y b, give or take a pixel either side */
+    const stroke = (x, a, b) => { for (let d = -3; d <= 3; d++) { let ok = true; for (let y = a; y <= b && ok; y++) ok = ink(x + d, y) || ink(x + d, y - 1) || ink(x + d, y + 1); if (ok) return true; } return false; };
+    /* a thin line: clear just above and below along most of it (letters run together are tall) */
+    const gapY = Math.max(4, Math.round(pitch * 0.12));
+    const flat = (a, b, y) => { let n = 0, all = 0; for (let x = a; x < b; x += 2) { all++; if (ink(x, y - gapY) || ink(x, y + gapY)) n++; } return n <= all * 0.25; };
+    /* a level line: the longest run of ink on one pixel row near the middle */
+    let H = null;
+    for (let y = Math.round(ym - half * 0.4); y <= ym + half * 0.4; y++) {
+      let run = 0;
+      for (let x = Math.max(0, Math.round(first)); x <= P.W; x++) {
+        if (x < P.W && ink(x, y)) { run++; continue; }
+        if (run >= cw * 2.5 && (!H || run > H.e - H.x) && flat(x - run, x, y)) H = { x: x - run, e: x, y };
+        run = 0;
+      }
+    }
+    const swap = (a, b, t) => {   /* the text between a and b (pixel positions) becomes t */
+      let i = o.xs.findIndex(x => x >= a), j = i; if (i < 0) return;
+      while (j < o.text.length && o.xs[j] <= b) j++;
+      /* (inside a string, its whole content: where the reader put each mark is unreliable here) */
+      const q1 = o.text.lastIndexOf('"', Math.min(i + 1, o.text.length - 1)), q2 = o.text.indexOf('"', Math.max(q1 + 1, j - 1));
+      if (q1 >= 0 && q2 > q1 && o.text.slice(q1 + 1, q2).length <= t.length + 4 && !/[A-Za-z]{3}/.test(o.text.slice(q1 + 1, q2))) { i = q1 + 1; j = q2; }
+      else { while (i < j && /["'(]/.test(o.text[i])) i++; while (j > i && /["');]/.test(o.text[j - 1])) j--; }
+      o.text = o.text.slice(0, i) + t + o.text.slice(j);
+      const step = t.length > 1 ? (b - a) / (t.length - 1) : 0;
+      o.xs.splice(i, j - i, ...[...t].map((c, k) => a + k * step));
+      R.kinds.splice(i, j - i, ...[...t].map(() => 'code'));
+    };
+    if (H) {
+      /* a line of cells from the left end of the level line to its right end (a corner's arm
+         starts in the middle of its cell) */
+      const n = Math.round((H.e - H.x) / cw), step = (H.e - H.x) / n;
+      if (n < 3) return;
+      const yU = Math.round(H.y - 3), yD = Math.round(H.y + 3);
+      let t = '';
+      for (let j = 0; j <= n; j++) {
+        const x = H.x + j * step, l = j > 0, r = j < n;
+        /* (an arm reaches most of the way to the next row: the line can be taller than the font) */
+        const up = stroke(x, Math.round(H.y - half * 0.55), yU), dn = stroke(x, yD, Math.round(H.y + half * 0.55));
+        t += l && r ? (up && dn ? '┼' : up ? '┴' : dn ? '┬' : '─') : r ? (up && dn ? '├' : up ? '└' : dn ? '┌' : '─') : (up && dn ? '┤' : up ? '┘' : dn ? '┐' : '─');
+      }
+      /* (a long level line on its own could be a rule of some other kind: a table has corners) */
+      if (!/[^─]/.test(t) && n < 8) return;
+      swap(H.x - cw * 0.5, H.e + cw * 0.5, t);
+      return;
+    }
+  }
+  /* the │ of a table, read as | or a thin letter: where the row above or below has a join */
+  function uprights(o, near) {
+    for (let i = 0; i < o.text.length; i++) {
+      if (!/[|!lI1]/.test(o.text[i])) continue;
+      if (near.some(x => Math.abs(x - o.xs[i]) < cw * 0.6)) o.text = o.text.slice(0, i) + '│' + o.text.slice(i + 1);
+    }
+    /* (a table row draws all its uprights alike: the rest of the | in the same string follow) */
+    o.text = o.text.replace(/"[^"]*"/g, str => (str.includes('│') ? str.replace(/\|/g, '│') : str));
+  }
 }
 /* rows, highlights and boxes into the restyler's code: { start, lang, rows: [{ segs, box }] } */
 function segsOf(o, R) {
@@ -941,6 +1315,29 @@ function assemble(L, D, boxes) {
   /* tabs and breadcrumbs above the code: everything before the first numbered line */
   /* (a line with the Tab arrow is code even when its number is hidden behind the arrow's badge) */
   if (L.gutter) { const f = rows.findIndex(r => typeof r.num === 'number' || r.tab); if (f > 0) rows.splice(0, f); }
+  /* rows with no line number between numbered ones are not editor lines. Empty ones are room the
+     next edit widget takes up: dropped. Added lines ([++]) stay. Any other is the new version of
+     the numbered line above it, shown in the widget: it becomes that line's suggestion box. */
+  if (L.gutter) {
+    const numbered = r => typeof r.num === 'number' || r.tab;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (numbered(r) || r.line === 'ladd' || !rows.slice(i + 1).some(numbered)) continue;
+      if (!r.text.trim()) { if (!r.box) rows.splice(i--, 1); continue; }
+      let a = i - 1; while (a >= 0 && !numbered(rows[a])) a--;
+      if (a < 0) continue;
+      (rows[a].box = rows[a].box || []).push(r.segs);
+      if (r.struck) rows[a].struck = true;
+      rows.splice(i--, 1);
+    }
+    /* a suggestion box starts at its own left edge, not at the code's indentation */
+    for (const r of rows) if (r.box) {
+      const ind = Math.min(...r.box.map(s => { const t = s.map(g => g.t).join(''); return t.trim() ? t.length - t.trimStart().length : Infinity; }));
+      if (ind > 0 && ind < Infinity) for (const s of r.box) {
+        let n = ind; for (const g of s) { if (!n) break; const m = Math.min(n, g.t.match(/^ */)[0].length); g.t = g.t.slice(m); n -= m; if (g.t) break; }
+      }
+    }
+  }
   const empty = r => !r.text && !r.box && !r.line;
   while (rows.length && empty(rows[rows.length - 1])) rows.pop();
   while (rows.length && empty(rows[0])) rows.shift();
@@ -1006,15 +1403,23 @@ async function analyze(src, w, h, recognize) {
   /* (a swatch's edge is not a crossed-out stroke) */
   P.strikes = P.strikes.filter(k => !P.swatches.some(b => k.x0 < b.x2 && k.x1 > b.x1 && k.y0 < b.y2 + 4 && k.y1 > b.y1 - 4));
   for (const r of P.badges) blank(P, r.x1 - 3, r.y1 - 3, r.x2 + 3, r.y2 + 3);
+  P.gutterBars = findGutterBars(P);
+  for (const r of P.gutterBars) blank(P, r.x1 - 2, r.y1, r.x2 + 2, r.y2);
   const all = classifyBoxes(P, findBoxes(P));
   for (const g of findGreenBoxes(P)) {
     const k = all.findIndex(b => b.x1 < g.x2 && b.x2 > g.x1 && b.y1 < g.y2 && b.y2 > g.y1);
-    if (k >= 0 && all[k].kind !== 'outline') all[k] = Object.assign(all[k], { kind: 'replacement', anchorY: g.anchorY }); else all.push(g);
+    if (k < 0 || all[k].kind === 'outline') { all.push(g); continue; }
+    /* a border much taller than the green patch is the widget's frame round both the red word and
+       the new text: only the frame is wiped, and the patch is the replacement */
+    if (all[k].y2 - all[k].y1 > (g.y2 - g.y1) * 1.6) { all[k].kind = 'frame'; all.push(g); }
+    else all[k] = Object.assign(all[k], { kind: 'replacement', anchorY: g.anchorY });
   }
   let boxes = all.filter(b => b.kind === 'replacement' || b.kind === 'suggest');
-  for (const b of all) if (b.kind === 'outline' || b.kind === 'diff' || b.kind === 'inline') wipeOutline(P, b); else if (b.kind === 'swatch') { blank(P, b.x1 - 5, b.y1 - 5, b.x2 + 5, b.y2 + 5); P.swatches.push(b); }
+  P.popups = all.filter(b => b.kind === 'popup');
+  for (const b of P.popups) blank(P, b.x1 - 6, b.y1 - 6, b.x2 + 6, b.y2 + 6);
+  for (const b of all) if (b.kind === 'outline' || b.kind === 'diff' || b.kind === 'inline' || b.kind === 'frame') wipeOutline(P, b); else if (b.kind === 'swatch') { blank(P, b.x1 - 5, b.y1 - 5, b.x2 + 5, b.y2 + 5); P.swatches.push(b); }
   for (const b of boxes) {
-    if (b.kind === 'replacement') blank(P, b.x1 - hT * 1.4, b.y1, b.x2 + 4, b.y2);   /* with the ↳ arrow before it */
+    if (b.kind === 'replacement') blank(P, b.x1 - Math.max(hT * 1.4, (b.y2 - b.y1) * 0.9), b.y1, b.x2 + 4, b.y2);   /* with the ↳ arrow before it (about as wide as the box is tall) */
     else blank(P, b.x1 - 8, b.y1 - 8, b.x2 + 8, b.y2 + 8);
   }
   let tsv = await recognize(P.canvas);
@@ -1026,35 +1431,177 @@ async function analyze(src, w, h, recognize) {
     P.badges = P.badges.filter(b => inside(b.x1, b.x2));
     P.panel = pan;
   }
-  const L = layoutRows(tsv, P);
+  let L = layoutRows(tsv, P);
+  /* a line with something drawn on it but nothing read (a lone bracket inside its match outline,
+     say) is read again on its own, as one line */
+  if (L) {
+    const xa = Math.max(0, Math.round(L.x0 - L.cw * 0.5)), xb = P.panel ? Math.round(P.panel.x2) : P.W, extra = [];
+    const inkOn = o => {
+      const y0 = Math.max(0, Math.round(o.yc - L.pitch * 0.3)), y1 = Math.min(P.H - 1, Math.round(o.yc + L.pitch * 0.3)); let n = 0;
+      for (let y = y0; y <= y1; y += 2) for (let x = xa; x < xb; x += 2) if (P.gray[y * P.W + x] < 100) n++;
+      return n >= 8;
+    };
+    let block = 900;
+    /* (with line numbers, only numbered rows: an empty row with no number is room a suggestion widget takes up) */
+    for (const o of L.rows.filter(o => !o.text.trim() && (!L.gutter || typeof o.num === 'number') && inkOn(o)).slice(0, 6)) {
+      block++;
+      const y0 = Math.max(0, Math.round(o.yc - L.pitch * 0.55)), y1 = Math.min(P.H, Math.round(o.yc + L.pitch * 0.55));
+      const c = document.createElement('canvas'), pad = Math.round(L.pitch * 0.4); c.width = xb - xa + 2 * pad; c.height = y1 - y0 + 2 * pad;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(P.canvas, xa, y0, xb - xa, y1 - y0, pad, pad, xb - xa, y1 - y0);
+      const got = words(await recognize(c, 7));
+      got.forEach((w, k) => extra.push(['5', '1', block, 1, 1, k + 1, w.x - pad + xa, w.y - pad + y0, w.w, w.h, w.conf, w.t].join('\t')));
+    }
+    if (extra.length) { tsv = tsv.replace(/\n*$/, '\n') + extra.join('\n'); L = layoutRows(tsv, P); }
+    /* a doubtful word with the edge of a red or green patch inside it: the colour change muddles
+       the letters either side ("1 ? n :" read as "17:"). Each side is read again on its own. */
+    const drop = new Set(), more = [];
+    for (const line of tsv.split('\n')) {
+      const c = line.split('\t'); if (c[0] !== '5' || c.length < 12) continue;
+      const wx = +c[6], wy = +c[7], ww = +c[8], wh = +c[9], conf = +c[10], t = c[11];
+      /* (also a short unsure word much wider than its letters: spaces lost inside it, "1?n:" for "1 ? n :") */
+      const wide = conf < 65 && t.length <= 6 && ww / L.cw - t.length >= 0.7 &&
+        /* (on a line of code read surely elsewhere, or itself fairly sure brackets: not junk on an
+           empty line under a widget) */
+        ((conf >= 50 && /^[^A-Za-z0-9]+$/.test(t)) || tsv.split('\n').some(l => { const d = l.split('\t'); return d[0] === '5' && d.length >= 12 && +d[10] >= 80 && d[11].trim().length >= 2 && Math.abs(+d[7] + +d[9] / 2 - (wy + wh / 2)) < L.pitch * 0.4; }));
+      if (!t.trim() || (!wide && (conf >= 40 || Math.abs(ww / L.cw - t.length) < 1.2))) continue;
+      const o = L.rows.find(o => Math.abs(o.yc - (wy + wh / 2)) < L.pitch * 0.4); if (!o) continue;
+      /* the colour behind, just above and below the letters, in runs at least half a letter wide */
+      const xs0 = Math.round(wx - L.cw * 0.5), runs = [], cuts = [];
+      for (let x = xs0; x <= wx + ww + L.cw * 0.5; x++) {
+        const on = [-0.3, 0.3].some(f => /^(del|ins)$/.test(tint(px(P, x, Math.round(o.yc + L.pitch * f)), P.bg)));
+        const r = runs[runs.length - 1]; if (r && r.on === on) r.e = x; else runs.push({ on, x, e: x });
+      }
+      const solid = runs.filter(r => r.e - r.x + 1 >= L.cw * 0.5);
+      for (let i = 1; i < solid.length; i++) if (solid[i].on !== solid[i - 1].on) cuts.push(Math.round((solid[i - 1].e + solid[i].x) / 2));
+      const inner = cuts.filter(x => x > wx + L.cw * 0.3 && x < wx + ww - L.cw * 0.3);
+      if (!inner.length && !wide) continue;
+      /* the letters are evenly spaced: each cell of the grid is read on its own, as one letter,
+         up to where the next word starts (a faint letter at the end may have been left out) */
+      const others = tsv.split('\n').map(l => l.split('\t')).filter(c => c[0] === '5' && c.length >= 12 && c[11].trim() && c.join('\t') !== line && Math.abs(+c[7] + +c[9] / 2 - o.yc) < L.pitch * 0.4).map(c => [+c[6], +c[6] + +c[8]]);
+      const nextX = Math.min(wx + ww + L.cw * 2.2, ...others.filter(r => r[0] >= wx + ww - 2).map(r => r[0] - L.cw * 0.3));
+      const y0 = Math.max(0, Math.round(o.yc - L.pitch * 0.5)), y1 = Math.min(P.H, Math.round(o.yc + L.pitch * 0.5)), got = [];
+      /* (cells lined up with the word's first letter, a little before its ink) */
+      const sx = wx - L.cw * 0.15;
+      for (let k = 0; sx + (k + 0.5) * L.cw < nextX; k++) {
+        const xa2 = Math.round(sx + k * L.cw), xb2 = Math.round(sx + (k + 1) * L.cw);
+        let ink = 0;
+        for (let y = Math.round(o.yc - L.pitch * 0.3); y <= o.yc + L.pitch * 0.3; y++) for (let x = xa2 + 2; x < xb2 - 2; x++) if (P.gray[y * P.W + x] < 128 && !inner.some(c => Math.abs(x - c) <= L.cw * 0.25)) ink++;
+        if (ink < 4) continue;   /* (the patch's own edge is not a letter) */
+        const cv = document.createElement('canvas'), pad = Math.round(L.pitch * 0.4); cv.width = xb2 - xa2 + 2 * pad; cv.height = y1 - y0 + 2 * pad;
+        const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(P.canvas, xa2, y0, xb2 - xa2, y1 - y0, pad, pad, xb2 - xa2, y1 - y0);
+        const w = words(await recognize(cv, 10)).filter(w => w.t.trim()).sort((a, b) => b.conf - a.conf)[0];
+        if (!w || w.t.length !== 1) { got.length = 0; break; }
+        /* a faint colon read as a full stop or a letter: two small dots, one over the other (an
+           i has a tall stem under its dot, an = two wide bars) */
+        {
+          const parts = []; let cur = null;
+          for (let y = Math.round(o.yc - L.pitch * 0.4); y <= o.yc + L.pitch * 0.4; y++) {
+            let n = 0, l = 1e9, r = -1; for (let x = xa2 + 2; x < xb2 - 2; x++) if (P.gray[y * P.W + x] < 128) { n++; l = Math.min(l, x); r = Math.max(r, x); }
+            if (n) { if (!cur) parts.push(cur = { h: 0, w: 0 }); cur.h++; cur.w = Math.max(cur.w, r - l + 1); } else cur = null;
+          }
+          const dots = parts.length === 2 && parts.every(q => q.h <= L.pitch * 0.2 && q.w <= L.cw * 0.45);
+          if (dots && (/[.,]/.test(w.t) || w.conf < 80)) { w.t = w.t === ',' ? ';' : ':'; w.conf = 60; }
+        }
+        got.push({ ...w, x: w.x - pad + xa2, y: w.y - pad + y0 });
+      }
+      /* (only if the parts read more surely than the whole) */
+      if (!got.length || got.reduce((a, w) => a + w.conf, 0) / got.length <= conf + 20) continue;
+      drop.add(line); block++;
+      got.forEach((w, k) => more.push(['5', '1', block, 1, 1, k + 1, w.x, w.y, w.w, w.h, w.conf, w.t].join('\t')));
+    }
+    if (more.length) { tsv = tsv.split('\n').filter(l => !drop.has(l)).join('\n').replace(/\n*$/, '\n') + more.join('\n'); L = layoutRows(tsv, P); }
+  }
+  /* suggestion boxes beside the code with only a green fill: their words come out of the code and
+     they are read on their own, like the boxes found by their borders */
+  const side = L ? findSidePanels(P, L).filter(s => !boxes.some(b => s.x1 < b.x2 && s.x2 > b.x1 && s.y1 < b.y2 && s.y2 > b.y1)) : [];
+  if (side.length) {
+    const inside = (x, y) => side.some(s => x > s.x1 && x < s.x2 && y > s.y1 && y < s.y2);
+    tsv = tsv.split('\n').filter(line => { const c = line.split('\t'); return c[0] !== '5' || c.length < 12 || !inside(+c[6] + +c[8] / 2, +c[7] + +c[9] / 2); }).join('\n');
+    boxes.push(...side); all.push(...side);
+    L = layoutRows(tsv, P);
+  }
   for (const b of boxes) {
     const B = crop(P, b.x1 + b.t + 1, b.y1 + b.t + 1, b.x2 - b.t - 1, b.y2 - b.t - 1);
+    /* smaller boxes inside it (the line-number badge of a suggestion far away) are not code */
+    for (const o of [...all, ...(P.badges || [])]) if (o !== b && o.x1 >= b.x1 && o.x2 <= b.x2 && o.y1 >= b.y1 && o.y2 <= b.y2) blank(B, o.x1 - B.ox - 3, o.y1 - B.oy - 3, o.x2 - B.ox + 3, o.y2 - B.oy + 3);
     b.ox = B.ox; b.oy = B.oy; b.L = layoutRows(await recognize(B.canvas), B, L && L.cw);
+    /* VS Code's own line at the bottom of the box ("Tab to jump", "Tab to accept") */
+    if (b.L) b.L.rows = b.L.rows.filter(o => !/Tab\s*to\s*(jump|accept)/i.test(o.text.replace(/\s+/g, ' ')) && !/Tabto(jump|accept)/i.test(o.text.replace(/\s/g, '')));
     b.D = b.L ? decorate(b.L, B) : [];
-    /* a replacement box on a green fill: all of its text is the new text */
-    if (b.kind === 'replacement' && b.L && tint(B.bg, P.bg) === 'ins') b.D.forEach((R, i) => { R.kinds = R.kinds.map((k, j) => (b.L.rows[i].text[j] === ' ' ? k : 'ins')); });
+    /* a replacement or suggestion box on a green fill: all of its text is the new text */
+    if ((b.kind === 'replacement' || b.kind === 'suggest') && b.L && tint(B.bg, P.bg) === 'ins') b.D.forEach((R, i) => {
+      /* (spaces between the words too; only the indentation before them stays plain) */
+      const t = b.L.rows[i].text, a = t.length - t.trimStart().length, e = t.trimEnd().length;
+      R.kinds = R.kinds.map((k, j) => (j >= a && j < e ? 'ins' : k));
+    });
   }
-  return assemble(L, L ? decorate(L, P, { boxes }) : [], boxes.filter(b => b.L));
+  const D = L ? decorate(L, P, { boxes }) : [];
+  const doc = assemble(L, D, boxes.filter(b => b.L));
+  const rect = (x1, y1, x2, y2) => ({ x1, y1, x2, y2 });
+  lastDebug = {
+    scale: P.scale, hT: P.hT, panel: P.panel || null,
+    boxes: all.map(b => Object.assign(rect(b.x1, b.y1, b.x2, b.y2), { kind: b.kind, read: boxes.includes(b) && b.L ? b.L.rows.map(o => o.text).filter(Boolean) : null })),
+    badges: (P.badges || []).map(b => Object.assign(rect(b.x1, b.y1, b.x2, b.y2), { tab: !!b.tab })).concat((P.gutterBars || []).map(b => Object.assign(rect(b.x1, b.y1, b.x2, b.y2), { bar: true }))),
+    swatches: (P.swatches || []).map(b => rect(b.x1, b.y1, b.x2, b.y2)),
+    strikes: (P.strikes || []).map(k => rect(k.x0, k.y0, k.x1, k.y1)),
+    bars: (P.bars || []).map(b => rect(b.x - 2, b.y0, b.x + 2, b.y1)),
+    rows: L ? L.rows.map((o, i) => ({ yc: o.yc, text: o.text, num: o.num, band: D[i] && D[i].band, bandC: D[i] && D[i].bandC && D[i].bandC.map(Math.round), kinds: D[i] && D[i].kinds.join('') !== 'code'.repeat(0) ? D[i].kinds.map(k => k[0]).join('') : '' })) : [],
+    words: words(tsv).map(w => ({ t: w.t, x: w.x, y: w.y, w: w.w, h: w.h, conf: Math.round(w.conf) })),
+    x0: L ? L.x0 : null, cw: L ? L.cw : null, pitch: L ? L.pitch : null
+  };
+  return doc;
 }
 /* one picture, already read: kept for tests and simple use */
 function fromTSV(tsv, P) { const L = layoutRows(tsv, P); return assemble(L, L ? decorate(L, P) : [], []); }
 /* characters a code screenshot can't have, or that the reader confuses, put right */
 function fixCode(t) {
-  t = t.replace(/[\u201C\u201D\u201E\u00AB\u00BB]/g, '"').replace(/[\u2018\u2019\u201A]/g, "'")
+  t = t.replace(/[\u201C\u201D\u201E\u00AB\u00BB\u2122]/g, '"').replace(/[\u2018\u2019\u201A]/g, "'")
     .replace(/[\u2014\u2013]/g, '-').replace(/\u2026/g, '...')
     .replace(/(^|[=(,[\s+\-*/<>:])[OQ](?=$|[;,)\]\s])/g, '$10')
     .replace(/(^|[^\w])[@®©](?=\.\d)/g, '$10').replace(/(\d)[@®©](?=\W|$)/g, '$10')
     .replace(/((?:color|background|border|fill|stroke|outline|shadow)[\w-]*:\s*)4([0-9a-fA-F]{3}|[0-9a-fA-F]{6})(?=[;\s]|$)/g, '$1#$2').replace(/(\d) x (?=\d)/g, '$1 * ').replace(/([*+\-\/%<>,(])"(?=\d)/g, (m, c, i, str) => ((str.match(/"/g) || []).length % 2 ? c + ' ' : m)).replace(/~(?=\$\{)/g, '`').replace(/\u00B7/g, ' ');
-  /* a closing backtick read as > or ~ (a template string left open) */
-  if ((t.match(/`/g) || []).length % 2) t = t.replace(/[>~](?=[;,)]?\s*$)/, '`');
+  /* a closing square bracket alone on a line, read as J */
+  t = t.replace(/^(\s*)J([,;)]?)$/, '$1]$2');
+  /* a quote mark that opens ${...} starts a template string: a backtick */
+  t = t.replace(/(^|[\s=(,:+\[{])'(?=\$\{)/g, '$1`');
+  /* a closing backtick read as >, ~ or * (a template string left open) */
+  if ((t.match(/`/g) || []).length % 2) t = t.replace(/[>~*](?=[;,)]?\s*$)/, '`');
+  /* println read with i for l, or the ! as i */
+  t = t.replace(/\bprint[l1I]?[il1]n([!il1|]?)(?=\()/g, (m, bang) => 'println' + (bang ? '!' : ''));
+  /* a class at the start of a line, read with a capital C */
+  t = t.replace(/^(\s*)Class(?= [A-Z]\w*\s*[:({])/, '$1class');
+  /* "n - 1" read as "n --1" (a minus can't be followed by -- and a number) */
+  t = t.replace(/(\w) --(?=\d)/g, '$1 - ');
+  /* an empty pair of braces with its first one read as ( ("(}" closes nothing it opened) */
+  t = t.replace(/\(\}/g, '{}');
+  /* a semicolon after a call that ends with a string, read as 3 */
+  t = t.replace(/(["'`]\))3$/, '$1;');
+  /* a zero read as @ or a letter O inside square brackets ("board[@]") */
+  t = t.replace(/\[[@®©OQ]\]/g, '[0]');
+  /* a stray quote mark before the code (the edge of an arrow or a box), that pairs with nothing */
+  if ((t.match(/'/g) || []).length % 2) t = t.replace(/^(\s*)'(?=[A-Za-z_]\w*[.(\[ ])/, '$1');
+  /* a quote mark read twice before a word (the line's quotes no longer pair up) */
+  if ((t.match(/"/g) || []).length % 2) t = t.replace(/""(?=[A-Za-z_])/, '"');
   return t;
 }
 function guessLang(src) {
-  const py = (src.match(/^\s*(def |class |import |from \S+ import|elif |except|print\()|:\s*$/gm) || []).length;
-  const js = (src.match(/\b(const|let|var|function|export|interface|=>)\b|;\s*$/gm) || []).length;
-  if (!py && !js) return 'plain';
-  if (py >= js) return 'python';
-  return /:\s*(string|number|boolean|void|any|[A-Z]\w*)\b|\binterface\b|\btype\s+\w+\s*=/.test(src) ? 'typescript' : 'javascript';
+  const n = re => (src.match(re) || []).length;
+  const lines = src.split('\n').filter(l => l.trim());
+  /* JSON: nothing but "key": value lines and brackets */
+  const jsonish = lines.filter(l => /^\s*("[^"]*"\s*:\s*.*|[\[\]{}],?|"[^"]*",?)\s*$/.test(l)).length;
+  if (lines.length >= 3 && jsonish >= lines.length * 0.8 && n(/"[^"]*"\s*:/g) >= 2) return 'json';
+  const score = {
+    python: n(/^\s*(def |import |from \S+ import|elif |except|print\(|class \w+(\(.*\))?:\s*$)/gm) + n(/:\s*$/gm) + n(/\bself\.\w/g) * 0.5,
+    rust: n(/\b(fn|impl|let mut|pub fn|match|mut self|&self|&mut)\b/g) * 2 + n(/\w+!\(/g) + n(/\b\w+::\w+/g),
+    java: n(/\b(public|private|protected) (static |final )*(class|void|int|String|boolean)\b/g) * 2 + n(/\bSystem\.out\./g) * 2 + n(/\bString\[\]/g) * 2 + n(/\bnew [A-Z]\w*\(/g) * 0.5,
+    js: n(/\b(const|let|var|function|export|interface|readonly|=>)\b/g) + n(/;\s*$/gm) * 0.5 + n(/\bconsole\.\w+/g) + n(/`/g) * 0.3
+  };
+  /* (Java shares ; and new with JavaScript; Rust shares let) */
+  if (score.java) score.js -= n(/;\s*$/gm) * 0.5;
+  const best = Object.entries(score).sort((a, b) => b[1] - a[1])[0];
+  if (!best || best[1] <= 0) return 'plain';
+  if (best[0] !== 'js') return best[0];
+  return /:\s*(string|number|boolean|void|any|[A-Z]\w*)\b|\binterface\b|\btype\s+\w+\s*=|\b(private|public|readonly)\s+\w+\s*:/.test(src) ? 'typescript' : 'javascript';
 }
 
 /* ---------- the reader ---------- */
@@ -1107,7 +1654,8 @@ function getWorker() {
       finally { setTimeout(restore, 3000); }
       made.then(restore, restore);
       const w = await made.catch(e => { throw { code: 'start_failed', detail: String(e) }; });
-      await w.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+      /* (no learning from one picture to the next: each reads the same whoever came before) */
+      await w.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1', classify_enable_learning: '0' });
       return w;
     })(), limits.start);
     worker.catch(() => { worker = null; });   /* a failed start can be tried again */
@@ -1127,8 +1675,13 @@ function read(src, w, h, onProgress, signal) {
     progress = onProgress || null;
     try {
       const wk = await unlessCancelled(getWorker().catch(e => { throw (e && e.code) ? e : { code: 'load_failed' }; }));
-      const recognize = async canvas => {
-        try { const { data } = await unlessCancelled(within(wk.recognize(canvas, {}, { text: true, tsv: true, blocks: false, hocr: false }), limits.read)); return (data && data.tsv) || ''; }
+      /* psm: how the reader treats the picture (6, the default here: a block of text; 7: one line) */
+      const recognize = async (canvas, psm) => {
+        try {
+          if (psm) await wk.setParameters({ tessedit_pageseg_mode: String(psm) });
+          try { const { data } = await unlessCancelled(within(wk.recognize(canvas, {}, { text: true, tsv: true, blocks: false, hocr: false }), limits.read)); return (data && data.tsv) || ''; }
+          finally { if (psm) await wk.setParameters({ tessedit_pageseg_mode: '6' }); }
+        }
         catch (e) {
           /* a read that ran out of time, or was cancelled, leaves the reader busy: stop it, and start a new one next time */
           if (e && (e.code === 'timeout' || e.code === 'cancelled')) { worker = null; try { wk.terminate(); } catch (x) { /* already gone */ } }
@@ -1142,5 +1695,7 @@ function read(src, w, h, onProgress, signal) {
   return job;
 }
 
-window.CodeOCR = { read, analyze, prepare, fromTSV, findBoxes, findGreenBoxes, findBadges, findSquares, classifyBoxes, limits };
+window.CodeOCR = { read, analyze, prepare, fromTSV, findBoxes, findGreenBoxes, findBadges, findGutterBars, findSquares, classifyBoxes, limits, debug: () => lastDebug,
+  /* building blocks, for the tests */
+  _: { tint, weakTint, px, dist, modeColor, layoutRows, decorate, words } };
 })();

@@ -1,0 +1,22 @@
+@start 1
+@lang python
+from datetime import datetime
+
+class Penguin:
+    def __init__(self, name):
+        self.name = name
+        self.meals = 0
+        self.hungry = True
+        self.last_ate_time = None
+
+class Fa[|][~stingPenguin:~]
+
+def feed_penguin(penguin, fish):
+    penguin.meals += 1
+    penguin.hungry = False
+    penguin.last_ate_time = datetime.now()
+
+    print(f"{penguin.name} ate {fish}")
+
+penguin = Penguin("emperor")
+feed_penguin(penguin, fish="silverfish")
